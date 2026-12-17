@@ -42,16 +42,16 @@
 1. **建立已知清單。** 首次確認時，記住選擇頁列出的全部已安裝項目，包含沒有勾選的項目。後續從選擇頁按「確定」也視為已對該頁所列項目做出選擇。沒有按「確定」就不覆蓋既有選擇。
 2. **先比對，再查版本。** 監控已啟用時，每次背景或手動更新檢查前，先讀取本機安裝清單，找出新增的 Formula、Cask 及相依套件。按項目身分比對，即使移除一項又新增一項，總數未變也能辨認。既有項目只改版本時，不重問監控意願。
 3. **先詢問。** 若有新項目，BrewBell 顯示 Dock 圖示並要求切至前景，用實際名稱詢問，例如「是否要監控 XnView MP？」左下「不監控」，右下「監控」。即使尚無更新也必須先詢問。畫面不顯示終端機。
-4. **保存每項決定。** 按「監控」即加入長期清單並納入這一輪版本檢查。按「不監控」則記為已知但未監控，同一項目下次不再詢問，之後仍可手動勾選。兩種選擇都不會直接安裝更新。
+4. **保存每項決定。** 按「監控」即加入長期清單並納入這一輪版本檢查。在「偵測到新安裝的項目」視窗，**按左上角紅色關閉鈕等同按「不監控」**。立即將目前顯示的項目記為已知但未監控，之後不再詢問同一項目。這個決定只適用於目前這一項，使用者仍可在「監控項目選擇」手動勾選。兩種選擇都不會直接安裝更新。
 5. **回到原本的流程。** 新項目處理完畢後才刷新來源並查詢監控項目的版本。由背景觸發時關閉詢問視窗、隱藏 Dock 圖示，繼續背景檢查。有符合提醒條件的更新才再顯示更新清單。由手動操作觸發時則留在前景顯示進度及結果。既有延後提醒的時間不會因詢問而重設。
 
-**建議的邊界處理。** 多個新項目共用一個視窗，逐項顯示名稱及進度，例如「第 2 項，共 3 項」。每個決定立即保存。直接關閉詢問視窗不代表同意或拒絕，未決項目下次再問，本輪只查已確認監控的項目。若顯示詢問時又發生喚醒或排程事件，沿用目前視窗，不重複彈出。若盤點失敗或資料不完整，保留上次成功的清單與所有決定，避免把既有項目全部當成新安裝。
+**建議的邊界處理。** 多個新項目共用一個視窗，逐項顯示名稱及進度，例如「第 2 項，共 3 項」。每個決定立即保存，再詢問下一項。若顯示詢問時又發生喚醒或排程事件，沿用目前視窗，不重複彈出。若盤點失敗或資料不完整，保留上次成功的清單與所有決定，避免把既有項目全部當成新安裝。
 
 **清單完整性。** 先列出本機已安裝的全部項目，再以安裝紀錄標示類型及是否為相依套件。分組查詢若少列項目，保留完整清單中的紀錄。無法確認分組時標示「未分類」，不可默默消失。分類與排序不能改動使用者勾選。
 
 **清單分組建議。** 選擇頁可按 Cask、直接安裝的 Formula、相依套件分組，讓使用者在同一份清單中選擇。分組只影響顯示，不推定使用者已同意更新。
 
-**介面收尾。** 前景更新驗證成功或確定無更新後，按「確定」即關閉工作視窗、隱藏 Dock 圖示並退回背景。跳過所有更新先走原本的提醒時間流程，確認或關閉提醒視窗後回背景。所有檢查、更新、錯誤及重試都在原生 GUI 內完成，BrewBell 不開啟 Terminal、iTerm 或嵌入式終端機。需要授權時使用系統提供的安全介面，無法處理則顯示原因並暫停該項，不代收密碼。
+**原生介面。** 所有檢查、更新、錯誤及重試都在原生 GUI 內完成，BrewBell 不開啟 Terminal、iTerm 或嵌入式終端機。需要授權時使用系統提供的安全介面，無法處理則顯示原因並暫停該項，不代收密碼。
 
 ### 3. 更新與提醒視窗
 
@@ -70,6 +70,14 @@
 | 安全關閉 | 「稍後提醒」直接延後 24 小時，不再顯示時間選單。「關閉 App」請求正常退出。確認本次仍要更新的目標全數停止後才開始安裝，安裝前再檢查。若未儲存文件、使用者取消退出或程序重新啟動，就保持等待或延後，禁止強制終止。 |
 | 更新進度 | 顯示每個目標與必要相依項目的實際狀態。略過與成功分開列示。所有保留在本批的更新目標經驗證成功前，右下角「確定」維持反灰。成功後按確定回背景。 |
 | 更新失敗 | 保留成功結果，列出失敗原因。「確定」維持反灰。可按「重試失敗項目」或「稍後處理」。後者只將未完成項目延後 24 小時，避免反覆處理成功項目。 |
+
+#### 各視窗何時退回背景並隱藏 Dock 圖示
+
+| 情境 | 對應視窗 | 退回背景的時機 |
+| --- | --- | --- |
+| 更新完成 | 「更新進度」視窗 | 本批全部更新驗證成功後，按同一視窗右下角的「確定」。不另開完成視窗。 |
+| 前景檢查沒有更新 | 「沒有需要更新的 App／套件」結果視窗 | 按右下角「確定」。背景檢查無更新時不顯示此視窗。 |
+| 跳過所有更新 | 「選擇更新」視窗 →「提醒時間」視窗 | 在「選擇更新」按「取消」或紅色關閉鈕後，維持前景並顯示提醒選單。在「提醒時間」按「確定」儲存選擇，或按紅色關閉鈕套用 24 小時後提醒，才退回背景。 |
 
 ### 4. 提醒規則
 
@@ -94,13 +102,14 @@
 | 首次只勾選 A，B 已安裝但未勾選 | 重新啟動時不重問 B。B 自身有新版本也不觸發監控詢問 |
 | 移除已知項目 X、安裝 D，安裝總數相同 | 版本查詢前先顯示 D 的前景詢問與 Dock 圖示，左下「不監控」、右下「監控」 |
 | 背景發現 D，按「不監控」後再次喚醒 | 回背景檢查原清單。D 不加入監控，下一次不再詢問 |
+| 在新安裝項目 D 的詢問視窗按左上角紅色關閉鈕 | 只將 D 記為不監控，不開啟提醒時間視窗。再次檢查或重啟後不重問 D，仍可手動勾選 D |
 | 手動檢查發現 D，按「監控」 | 留在前景，這次就查 D。若 D 可更新，列入清單，仍須按「更新」才安裝 |
 | A、B、C 等待下一版本時發現新安裝的 D | 先詢問 D。選擇監控且 D 有更新時列 A、B、C、D。若 D 尚無更新，單純加入監控不解除等待 |
 | A 必須升級未監控的 B，使用者同意 | 列出 B 的異動後，本次更新 A 和 B。B 的長期監控狀態不變 |
 | A 和 C 都需要未監控的 B，E 與 B 無關，使用者拒絕 | B 不變，A 和 C 標示略過，不為它們關閉程式。E 可繼續。若沒有可執行項目，則不啟動升級 |
 | A 需要已監控的 B，B 在本次清單未勾選 | 依必要相依規則列明 B 並一起更新，無須再次確認 |
 | 監控 A、B、C，但未監控的 D 出現新版本 | D 不觸發「下一版本」提醒，也不以獨立更新項目出現在清單 |
-| 更新視窗取消或按紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
+| 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
 | 任一已監控項目更新時失敗 | 不開啟終端機。顯示可讀的錯誤與重試選項，成功後才可按「確定」 |
 | A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 背景查詢完成，保持安靜 |
 | A 升到 0.0.4，B、C 也仍未更新 | 列 A、B、C |
@@ -129,7 +138,7 @@
 ### 6. 建議的實作與驗收順序
 
 1. 先用測試資料及唯讀查詢驗證 Formula、Cask、第三方 Tap、鎖定與特殊版本判定。新增套件不需修改 App。
-2. 驗證英語與繁中、首次設定、主動停查、重新啟動、安裝清單比對、新項目詢問與選擇保存、手動入口、前景和背景檢查、Dock 圖示、兩個關閉鈕與全部提醒案例。測試全程不得開啟終端機視窗。
+2. 驗證英語與繁中、首次設定、主動停查、重新啟動、安裝清單比對、新項目詢問與選擇保存、手動入口、前景和背景檢查、Dock 圖示、各視窗關閉鈕的行為與全部提醒案例。測試全程不得開啟終端機視窗。
 3. 在隔離環境驗證未監控相依的同意與拒絕、共用相依、正常關閉、拒絕退出、背景程式、服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
@@ -175,16 +184,16 @@ The **monitoring list** controls which installed items can trigger checks and re
 1. **Establish the known inventory.** On first confirmation, remember every installed item shown in the picker, including unchecked entries. Later confirmations also record the choices for every item shown. Closing without OK preserves prior choices.
 2. **Compare before checking versions.** While monitoring is enabled, compare the local inventory before every background or manual update check. Include new formulae, casks and dependencies. Compare identities so a removal and addition with the same total count still reveal the new item. A version change alone does not trigger an enrollment prompt.
 3. **Ask first.** If an item is new, show the Dock icon, request foreground activation and ask about the item by name, for example “Do you want to monitor XnView MP?” Place Don’t Monitor at bottom left and Monitor at bottom right. Ask even if no update is available yet. Never open a terminal.
-4. **Persist each decision.** Monitor adds the item to the ongoing list and the current version check. Don’t Monitor records it as known and unmonitored. Do not ask again for that same installation. The user can opt in later through the picker. Neither choice installs an update.
+4. **Persist each decision.** Monitor adds the item to the ongoing list and the current version check. In the new installation prompt, **clicking the red close button at the top left has the same effect as choosing Don’t Monitor**. Immediately record only the displayed item as known and unmonitored. Do not ask again for that same installation. The user can opt in later through the picker. Neither choice installs an update.
 5. **Resume the originating flow.** Resolve new items before refreshing sources and checking monitored versions. For a background trigger, dismiss the prompt, hide the Dock icon and continue silently. Show the update list only for eligible reminders. For a manual trigger, remain in the foreground and show progress and results. Preserve existing deferral deadlines.
 
-**Proposed edge cases.** Use one window for multiple new items, showing one item at a time with progress such as “2 of 3”. Save each decision immediately. Closing the prompt leaves unanswered items pending for the next check. Continue this check only for confirmed monitored items. Reuse the active prompt if a wake event or timer fires while it is open. On incomplete or failed inventory reads, retain the last reliable inventory and all choices so existing installations cannot all appear new.
+**Proposed edge cases.** Use one window for multiple new items, showing one item at a time with progress such as “2 of 3”. Save each decision immediately before asking about the next item. Reuse the active prompt if a wake event or timer fires while it is open. On incomplete or failed inventory reads, retain the last reliable inventory and all choices so existing installations cannot all appear new.
 
 **Inventory completeness.** Start with the full local inventory. Use receipts to classify items by type and dependency status. Retain items omitted by a category filter. Use “Unclassified” if the group cannot be determined. Sorting and grouping must preserve selections.
 
 **Suggested grouping.** Separate casks, requested formulae and dependencies. Grouping affects display only and grants no permission to upgrade.
 
-**Returning to the background.** After verified success or a successful check with no updates, OK closes the task window, hides the Dock icon and returns to the background. Skipping all updates retains the reminder dialog. Confirming or closing that dialog returns to the background. All checks, updates, errors and retries use native windows. BrewBell never opens Terminal, iTerm or an embedded terminal. Use system authorization UI when available. If a prompt cannot be handled safely, explain why and hold the affected item without collecting passwords.
+**Native interface.** All checks, updates, errors and retries use native windows. BrewBell never opens Terminal, iTerm or an embedded terminal. Use system authorization UI when available. If a prompt cannot be handled safely, explain why and hold the affected item without collecting passwords.
 
 ### 3. Update and reminder windows
 
@@ -203,6 +212,14 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Safe exit | Remind Me Later defers for 24 hours without another dropdown. Quit App requests normal termination. Confirm that all targets remaining in the batch have stopped before installation and recheck before applying the changes. Wait or defer if a document is unsaved, termination is cancelled or a process relaunches. Never force quit. |
 | Progress | Display verified state for each target and required dependency. Distinguish skipped items from successful ones. Keep OK at bottom right disabled until all targets in the active batch are verified successful. OK returns to the background. |
 | Failure | Keep successful results and show failure reasons. Keep OK disabled. Offer Retry Failed Items and Handle Later. Handle Later defers only unfinished items for 24 hours. |
+
+#### When each window returns BrewBell to the background and hides the Dock icon
+
+| Situation | Window | Action that returns BrewBell to the background |
+| --- | --- | --- |
+| Updates complete | Update progress | After all updates in the batch are verified, click OK at the bottom right of the same window. No separate completion window opens. |
+| A foreground check finds no updates | “No apps or packages need updating” result | Click OK at the bottom right. Background checks with no updates never show this window. |
+| Skip all updates | Update selection → Reminder | Cancel or the red close button in update selection opens the reminder dialog in the foreground. BrewBell returns to the background only after OK saves the chosen reminder or the red close button applies the 24-hour default. |
 
 ### 4. Reminder rules
 
@@ -227,13 +244,14 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Select only A at setup while B is already installed | Do not ask about B on relaunch or when only its version changes |
 | Remove known X and install D, keeping the inventory count unchanged | Before querying versions, show a foreground prompt for D with a Dock icon, Don’t Monitor at bottom left and Monitor at bottom right |
 | A background check discovers D. Choose Don’t Monitor, then wake again | Resume the original check in the background, exclude D and do not prompt again |
+| Click the top-left red close button on the new installation prompt for D | Mark only D as unmonitored without opening the reminder dialog. Do not ask about D on later checks or after relaunch. D remains available in the picker |
 | A manual check discovers D. Choose Monitor | Keep the foreground window, check D immediately and list it if outdated. Installation still requires Update |
 | Detect newly installed D while A, B and C are deferred until the next version | Ask about D first. If accepted and outdated, show A, B, C and D. Adding a current D alone does not end the deferral |
 | A needs an upgrade of unmonitored B and the user agrees | Disclose B and upgrade A and B for this batch only. Keep B unmonitored |
 | A and C both need unmonitored B, E is independent and the user declines | Leave B unchanged. Mark A and C skipped without closing their processes. E may continue. If nothing remains, do not invoke an upgrade |
 | A needs monitored B, which is unchecked for this batch | List and upgrade B as required without an extra prompt |
 | Monitor A, B and C while unmonitored D gets an update | D cannot trigger a new-version reminder or appear as an independent update |
-| Cancel or close the update window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
+| Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
 | Any monitored upgrade fails | Do not open a terminal. Present a readable error and retry options. Enable OK only after success |
 | Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Run the check silently |
 | A reaches 0.0.4 and B and C remain outdated | Show A, B and C |
@@ -262,7 +280,7 @@ The **monitoring list** controls which installed items can trigger checks and re
 ### 6. Proposed implementation and verification order
 
 1. Validate discovery with fixtures and read-only queries, including formulae, casks, third-party taps, pins, unusual versions and newly installed packages.
-2. Verify localization, first run, persistent suspension, relaunch, inventory comparison, new-item prompts, saved decisions, the home window, foreground and background checks, Dock transitions, both close controls and the reminder test matrix. No terminal window should appear in any flow.
+2. Verify localization, first run, persistent suspension, relaunch, inventory comparison, new-item prompts, saved decisions, the home window, foreground and background checks, Dock transitions, the close button behavior in each window and the reminder test matrix. No terminal window should appear in any flow.
 3. In an isolated environment, test acceptance and rejection of unmonitored dependency upgrades, shared dependencies, graceful exit, refused exits, background apps, services, partial failure, retries and post-upgrade verification.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
