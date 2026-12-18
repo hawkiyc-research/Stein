@@ -225,7 +225,7 @@ struct SteinView: View {
                 }
             }
             if model.batch.states.values.contains(.waiting) {
-                alert(tr("請查看待關閉 App 的儲存提示。最多等待 60 秒。","Check for save dialogs. Stein waits up to 60 seconds."))
+                alert(tr("正在等待 App 與背景程序退出，最多 60 秒。","Waiting up to 60 seconds for apps and background processes to exit."))
             } else if !model.batch.failures.isEmpty {
                 alert(tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items."))
             }

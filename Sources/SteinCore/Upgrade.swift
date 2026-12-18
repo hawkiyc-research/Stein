@@ -55,7 +55,27 @@ public struct BatchResult {
 }
 
 public enum ExitChoice { case later, quit }
-public enum ExitOutcome: Equatable { case stopped, timedOut, refused }
+public enum ExitOutcome: Equatable {
+    case stopped, timedOut, refused, blocked(String)
+
+    public static func remaining(_ names: Set<String>, timedOut: Bool) -> ExitOutcome {
+        guard !names.isEmpty else { return timedOut ? .timedOut : .refused }
+        let detail = names.sorted().prefix(6).joined(separator:", ") + (names.count > 6 ? " …" : "")
+        let reason = timedOut ? tr("關閉逾時。", "Quit timed out. ") : ""
+        return .blocked(reason + tr("仍在執行的程序有 \(detail)。請正常結束後重試。",
+                                    "Still running: \(detail). Quit normally and retry."))
+    }
+
+    var message: String {
+        switch self {
+        case .timedOut: return tr("60 秒內未能確認程式已退出，請檢查背景程序或未完成的操作。",
+                                  "Exit was not confirmed in 60 seconds. Check background processes or pending work.")
+        case .blocked(let reason): return reason
+        case .refused: return tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
+        case .stopped: return ""
+        }
+    }
+}
 
 @MainActor public protocol Interaction: AnyObject {
     func running(in installed: [Item]) async throws -> Set<String>
@@ -215,12 +235,10 @@ struct DependencyGraph {
             let action = await ui.quit(item)
             switch action {
             case .stopped: set(update, .preparing)
-            case .timedOut, .refused:
+            case .timedOut, .refused, .blocked:
                 blocked.insert(item.id)
                 timedOut.insert(item.id)
-                let message = action == .timedOut
-                    ? tr("關閉逾時，請先儲存檔案並關閉程式再重試。", "Quit timed out. Save your work and close the app before retrying.")
-                    : tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
+                let message = action.message
                 if plans.contains(where: { $0.root.id == item.id }) { set(update, .failed(message)) }
                 else {
                     let linked = plans.filter { $0.ids.contains(item.id) }

@@ -52,14 +52,14 @@ import Darwin
 
 enum ProcessTable {
     // Only executable paths are needed. Do not collect command-line arguments.
-    static func busy(_ items: [Item]) throws -> Set<String> {
+    static func snapshot(_ items: [Item]) throws -> [String: Set<String>] {
         let count = proc_listallpids(nil, 0)
         guard count > 0 else { throw SteinError(tr("無法讀取執行狀態","Cannot inspect running processes")) }
         var pids = [pid_t](repeating:0,count:Int(count) + 512)
         let bytes = Int32(pids.count * MemoryLayout<pid_t>.stride)
         let read = proc_listallpids(&pids,bytes)
         guard read > 0, read < pids.count else { throw SteinError(tr("無法確認執行狀態","Incomplete process snapshot")) }
-        var hits = Set<String>()
+        var hits = [String: Set<String>]()
         var buffer = [CChar](repeating:0,count:4096)
         var seenSelf = false
         for pid in pids.prefix(Int(read)) where pid > 0 {
@@ -67,8 +67,10 @@ enum ProcessTable {
             if pid == getpid() { seenSelf = true }
             let path = String(cString:buffer)
             if path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/") { continue }
-            for item in items where !hits.contains(item.id) {
-                if item.paths.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) { hits.insert(item.id) }
+            for item in items {
+                if item.paths.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+                    hits[item.id,default:[]].insert((path as NSString).lastPathComponent)
+                }
             }
         }
         guard seenSelf else { throw SteinError(tr("無法查核程式路徑","Cannot verify executable paths")) }
@@ -121,7 +123,10 @@ enum ProcessTable {
                 for item in slice {
                     windows[item.id] = enqueue(title:tr("程式正在執行","App in use"),
                         message:tr("要關閉 \(item.name) 嗎？","Quit \(item.name)?"),
-                        detail:tr("請先儲存工作。Stein 最多等待 60 秒，絕不強制關閉。","Save your work first. Stein waits up to 60 seconds and never forces a quit."),
+                        detail: DesktopStop.handles(item)
+                            ? tr("關閉 Docker Desktop 會中斷本機容器。若仍有工作執行中，請選「稍後提醒」。",
+                                 "Stopping Docker Desktop interrupts local containers. Choose Remind Me Later if work is still running.")
+                            : tr("請先儲存工作。Stein 最多等待 60 秒，絕不強制關閉。","Save your work first. Stein waits up to 60 seconds and never forces a quit."),
                         negative:tr("稍後提醒","Remind Me Later"),positive:tr("關閉 App","Quit App")) { answer in
                         windows[item.id] = nil
                         pending[item.id] = answer ? .quit : .later
@@ -151,12 +156,20 @@ enum ProcessTable {
         return false
     }
     func running(in installed: [Item]) async throws -> Set<String> {
-        let busy = try await Task.detached(priority:.utility) { try ProcessTable.busy(installed) }.value
+        let busy = try await Task.detached(priority:.utility) { Set(try ProcessTable.snapshot(installed).keys) }.value
         let apps = NSWorkspace.shared.runningApplications
         return busy.union(installed.compactMap { item in
             apps.contains(where:{ matches($0,item:item) }) ? item.id : nil
         })
     }
+    private func remaining(_ item: Item) async throws -> Set<String> {
+        var names = try await Task.detached(priority:.utility) { try ProcessTable.snapshot([item])[item.id] ?? [] }.value
+        for app in NSWorkspace.shared.runningApplications where matches(app,item:item) {
+            names.insert(app.executableURL?.lastPathComponent ?? app.localizedName ?? item.name)
+        }
+        return names
+    }
+
     func quit(_ item: Item) async -> ExitOutcome {
         let apps = NSWorkspace.shared.runningApplications.filter { matches($0,item:item) }
         let parents = apps.filter { app in
@@ -164,21 +177,42 @@ enum ProcessTable {
             return item.paths.contains(path) || (item.kind == .formula && item.paths.contains { path.hasPrefix($0 + "/") })
         }
         if parents.isEmpty {
-            do { return try await running(in:[item]).isEmpty ? .stopped : .refused }
-            catch { return .refused }
+            guard let active = try? await remaining(item) else { return .refused }
+            return active.isEmpty ? .stopped : .remaining(active,timedOut:false)
         }
+        var desktop: Process?
+        if DesktopStop.handles(item) {
+            guard parents.count == 1, let root = parents.first?.bundleURL,
+                  let binary = await Task.detached(priority:.utility, operation:{
+                      DesktopStop.executable(in:root)
+                  }).value else {
+                return .blocked(tr("無法驗證 Docker Desktop 的停止工具，請手動正常退出。",
+                                   "Could not verify the Docker Desktop stop tool. Quit Desktop manually."))
+            }
+            desktop = DesktopStop.process(for:binary)
+        }
+        // The command and the final process check share one deadline.
         let limit = ContinuousClock.now.advanced(by:.seconds(Policy.quitTimeout))
-        for app in parents where !app.isTerminated {
-            if !app.terminate() && !app.isTerminated { return .refused }
+        if let desktop {
+            guard parents.first?.isTerminated == false else { return .refused }
+            do { try desktop.run() } catch { return .refused }
+        } else {
+            for app in parents where !app.isTerminated {
+                if !app.terminate() && !app.isTerminated { return .refused }
+            }
         }
         while ContinuousClock.now < limit {
-            if parents.allSatisfy(\.isTerminated) {
-                do { if try await running(in:[item]).isEmpty { return .stopped } }
-                catch { return .refused }
+            if let desktop, !desktop.isRunning, desktop.terminationStatus != 0 {
+                return .blocked(tr("Docker Desktop 未能正常停止。請檢查容器與背景程序後再試。",
+                                   "Docker Desktop could not stop normally. Check containers and background processes before retrying."))
+            }
+            if desktop?.isRunning != true, parents.allSatisfy(\.isTerminated) {
+                guard let active = try? await remaining(item) else { return .refused }
+                if active.isEmpty { return .stopped }
             }
             do { try await Task.sleep(for:.milliseconds(250)) }
             catch { return .refused }
         }
-        return .timedOut
+        return .remaining((try? await remaining(item)) ?? [],timedOut:true)
     }
 }
