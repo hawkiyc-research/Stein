@@ -1,0 +1,79 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+import SteinCore
+
+@MainActor enum PreviewRunner {
+    // Exercise the real views with isolated data. Never register a login agent or run brew.
+    static func run(_ model: Controller) {
+        let list = [("tendedero","Tendedero","2.2.0","2.3.0"), ("xnviewmp","XnView MP","1.8.0","1.8.1"),
+                    ("wget","wget","1.24.5","1.25.0"),("git","git","2.50.0","2.51.0")].map {
+            Update(Item(kind: $0.0 == "wget" || $0.0 == "git" ? .formula : .cask,
+                        token:$0.0, name:$0.1, version:$0.2),$0.3)
+        }
+        model.installed = list.map(\.item)
+        model.available = list
+        model.checked = Set(list.prefix(2).map(\.id))
+        model.preferences.confirm(model.installed,selection:model.checked)
+        let directory = URL(fileURLWithPath:CommandLine.arguments.last!)
+        Task {
+            do {
+                try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+                // Check NSWindow delegate paths without registering, persisting or upgrading.
+                let executable = Bundle.main.executableURL!.resolvingSymlinksInPath().path
+                let probe = Item(token:"self",version:"0",paths:[executable])
+                guard try await model.running(in:[probe]) == [probe.id] else { throw SteinError("Process lookup") }
+                model.present(.selection)
+                guard let selection = NSApp.windows.first(where:{ $0.delegate === model }) else { throw SteinError("No selection") }
+                selection.performClose(nil)
+                guard model.screen == .reminder,
+                      let reminder = NSApp.windows.first(where:{ $0.delegate === model }) else { throw SteinError("Missing reminder") }
+                model.reminder = .hour
+                let now = Date()
+                reminder.performClose(nil)
+                guard model.screen == .idle, NSApp.activationPolicy() == .accessory,
+                      let due = model.preferences.nextDeadline, abs(due.timeIntervalSince(now)-Policy.day) < 5
+                else { throw SteinError("Default close reminder or activation policy") }
+                let ask = Task { await model.ask(title:"Stein",message:"Test",detail:"",negative:"No",positive:"Yes") }
+                try await Task.sleep(for:.milliseconds(30))
+                guard let last = model.prompts.last else { throw SteinError("Missing prompt") }
+                last.window.performClose(nil)
+                guard await ask.value == false, model.prompts.isEmpty else { throw SteinError("Prompt cancel") }
+                let quit = Task { await model.choices(for:Array(model.installed.prefix(2))) { declined in
+                    declined.isEmpty ? Set(model.installed.prefix(2).map(\.id)) : []
+                } }
+                try await Task.sleep(for:.milliseconds(30))
+                guard model.prompts.count == 2 else { throw SteinError("Stacked prompts") }
+                model.prompts.last?.window.performClose(nil)
+                guard await quit.value.count == 2, model.prompts.isEmpty else { throw SteinError("Withdraw prompts") }
+                model.hide()
+                print("Process lookup, window close, 24h reminder, prompt withdrawal and Dock checks passed.")
+                let demo = [tr("繪圖工具 A","Drawing App A"), tr("轉檔工具 B","Converter B"),
+                            tr("共用套件 F","Shared library F")].enumerated().map { index, name in
+                    Update(Item(token:"example-\(index)",name:name,version:"1.0"),"1.1")
+                }
+                model.batch = .example([
+                    (demo[0],.failed("Homebrew (1) · curl: (28) Operation timed out")),
+                    (demo[1],.verified), (demo[2],.verified), (list[2],.verified)
+                ], parents:[demo[2].id:[demo[1].item.name]])
+                for screen in [Screen.home,.picker,.selection,.reminder,.current,.progress] {
+                    model.screen = screen
+                    let view = NSHostingView(rootView: SteinView(model:model))
+                    let window = SteinWindow.make(size: screen.size)
+                    window.contentView = view
+                    window.orderFrontRegardless()
+                    try await Task.sleep(for:.milliseconds(240))
+                    window.displayIfNeeded()
+                    guard let rep = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { throw SteinError("Preview capture unavailable") }
+                    view.cacheDisplay(in:view.bounds,to:rep)
+                    guard let data = rep.representation(using:.png,properties:[:]) else { throw SteinError("PNG encoding") }
+                    try data.write(to:directory.appendingPathComponent("\(screen).png"))
+                    window.orderOut(nil)
+                    window.contentView = nil
+                }
+                exit(0)
+            } catch { NSLog("Preview failed: %@", error.localizedDescription); exit(1) }
+        }
+    }
+}
+#endif

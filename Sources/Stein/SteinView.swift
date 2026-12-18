@@ -1,0 +1,271 @@
+import SwiftUI
+import SteinCore
+
+struct SteinView: View {
+    @ObservedObject var model: Controller
+    @State private var now = Date()
+    private var screen: Screen { model.screen }
+    private var picking: Bool { screen == .picker }
+    private var title: String {
+        switch screen {
+        case .home,.idle: return "Stein"
+        case .loading: return tr("讀取安裝清單","Reading inventory")
+        case .checking: return tr("正在檢查更新","Checking for updates")
+        case .picker: return tr("監控項目選擇","Items to monitor")
+        case .selection: return tr("可用更新","Available updates")
+        case .reminder: return tr("提醒時間","Remind me")
+        case .progress: return tr("更新進度","Update progress")
+        case .current: return tr("檢查完成","Check complete")
+        case .error: return tr("無法完成操作","Unable to complete")
+        }
+    }
+    private var subtitle: String {
+        switch screen {
+        case .home: return tr("Homebrew 更新管理","Homebrew updates")
+        case .picker: return tr("已選取 \(model.checked.count) / \(model.installed.count) 個項目",
+                                "\(model.checked.count) of \(model.installed.count) selected")
+        case .selection: return tr("已選取 \(model.checked.count) 個項目","\(model.checked.count) selected")
+        case .progress:
+            if model.updating { return tr("正在處理更新","Working on your updates") }
+            let n = model.batch.failures.count
+            if n > 0 { return tr("\(n) 個項目更新失敗","Failed updates · \(n)") }
+            return tr("本次更新已完成","Updates complete")
+        default: return ""
+        }
+    }
+    var body: some View {
+        VStack(spacing:0) {
+            Banner(title:title,subtitle:subtitle,compact:![Screen.selection,.progress,.picker].contains(screen))
+            Surface { content }
+                .padding(.horizontal,13).padding(.top,12)
+            if [.picker,.home].contains(screen) && !model.loginNotice.isEmpty {
+                Button(action:model.openLoginSettings) {
+                    Label(model.loginNotice,systemImage:"gearshape").lineLimit(2)
+                }.buttonStyle(.plain).foregroundStyle(Color.cream).padding(.horizontal,12).padding(.top,6)
+            }
+            HStack(spacing:12) { buttons }.padding(.horizontal,18).frame(height:73)
+        }
+        .background(LinearGradient(colors:[.pine,.shade],startPoint:.topLeading,endPoint:.bottomTrailing))
+        .ignoresSafeArea()
+        .task(id:screen) {
+            guard screen == .reminder else { return }
+            while !Task.isCancelled {
+                now = Date()
+                if model.reminder == .tonight && Reminder.tonight.deadline(at:now) == nil { model.reminder = .day }
+                do { try await Task.sleep(for:.seconds(1)) } catch { break }
+            }
+        }
+    }
+    @ViewBuilder private var content: some View {
+        switch screen {
+        case .home:
+            let count = model.preferences.monitored?.count ?? 0
+            Label(count == 0 ? tr("尚未選擇監控項目","No items selected for monitoring") :
+                tr("正在監控 \(count) 個項目","Monitoring \(count) items"),systemImage:"shippingbox")
+                .font(.title3.weight(.medium)).padding(12)
+        case .loading,.checking:
+            ProgressView().controlSize(.regular).tint(.pine)
+        case .current:
+            Label(tr("沒有需要更新的 App／套件","No apps or packages need updating"),systemImage:"checkmark.circle.fill")
+                .font(.title3.bold()).foregroundStyle(Color.pine).padding()
+        case .picker,.selection: selectionList
+        case .progress: progressList
+        case .reminder:
+            Picker(tr("下次提醒","Next reminder"),selection:$model.reminder) {
+                ForEach(Reminder.allCases,id:\.rawValue) { option in
+                    Text(option.title).tag(option)
+                        .disabled(option == .tonight && option.deadline(at:now) == nil)
+                }
+            }.pickerStyle(.menu).labelsHidden().frame(maxWidth:365).controlSize(.large)
+                .environment(\.colorScheme,.light).padding(14)
+        case .error:
+            ScrollView {
+                Text(model.warning).textSelection(.enabled).font(.body)
+                    .frame(maxWidth:.infinity,alignment:.leading).padding()
+            }
+        case .idle: EmptyView()
+        }
+    }
+    @ViewBuilder private var buttons: some View {
+        switch screen {
+        case .home:
+            secondary(tr("選擇程式要監控的項目","Select Items to Monitor"),model.picker)
+            Spacer()
+            primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled)
+        case .picker,.selection:
+            secondary(tr("全選","Select All")) {
+                model.checked = Set(picking ? model.installed.map(\.id) : model.available.map(\.id))
+            }
+            secondary(tr("全不選","Deselect All")) { model.checked = [] }
+            Spacer()
+            if picking { primary(tr("確定","OK"),model.confirmPicker) }
+            else {
+                secondary(tr("取消","Cancel"),model.postpone).keyboardShortcut(.cancelAction)
+                Button { model.startUpgrade() } label: {
+                    HStack(spacing:7) { Text(tr("更新","Update")); Image(systemName:"chevron.up.2").fontWeight(.heavy) }
+                }.buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction).disabled(model.checked.isEmpty)
+            }
+        case .progress:
+            if !model.updating && !model.batch.failures.isEmpty {
+                Button(tr("重試失敗項目","Retry Failed Items")) { model.startUpgrade(retry:true) }
+                    .buttonStyle(SteinButtonStyle(primary:true))
+                secondary(tr("稍後處理","Handle Later"),model.handleLater)
+            }
+            Spacer()
+            primary(tr("確定","OK"),model.closeMessage).disabled(model.updating || !model.batch.failures.isEmpty)
+        case .reminder:
+            Spacer()
+            primary(tr("確定","OK")) { model.finishReminder(model.reminder) }
+        case .current,.error:
+            Spacer()
+            primary(tr("確定","OK"),model.closeMessage)
+        default: Spacer()
+        }
+    }
+    private func primary(_ title:String,_ action:@escaping ()->Void) -> some View {
+        Button(title,action:action).buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction)
+    }
+    private func secondary(_ title:String,_ action:@escaping ()->Void) -> some View {
+        Button(title,action:action).buttonStyle(SteinButtonStyle())
+    }
+    private var selectionList: some View {
+        VStack(spacing:0) {
+            HStack {
+                Text(tr("項目","Item")).padding(.leading,picking ? 63 : 82)
+                Spacer()
+                column(tr("目前版本","Installed"))
+                if !picking { column(tr("最新版本","Latest")) }
+            }.font(.system(size:16,weight:.bold)).padding(.horizontal,16).frame(height:45)
+            separator
+            ScrollView {
+                LazyVStack(spacing:0) {
+                    if picking {
+                        ForEach(0..<4,id:\.self) { n in
+                            let group = model.installed.filter { $0.group == n }
+                            if !group.isEmpty {
+                                let label = [tr("應用程式與其他 Cask","Apps and other casks"),tr("直接安裝的 Formula","Requested formulae"),
+                                             tr("相依套件","Dependencies"),tr("未分類","Unclassified")][n]
+                                Text(label + "  ·  \(group.count)").font(.system(size:13,weight:.bold))
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,22)
+                                    .frame(height:28).background(Color.pine.opacity(0.09))
+                                ForEach(group) { item in row(item,nil) }
+                            }
+                        }
+                    } else {
+                        ForEach(model.available) { update in row(update.item,update.target) }
+                    }
+                }
+            }
+            if !model.warning.isEmpty { alert(model.warning) }
+        }.padding(.vertical,5)
+    }
+    private func column(_ text: String) -> some View {
+        Text(text).lineLimit(1).minimumScaleFactor(0.7).frame(width:145,alignment:.trailing).help(text)
+    }
+    private var separator: some View { Rectangle().fill(Color.pine.opacity(0.75)).frame(height:1).padding(.horizontal,14) }
+    private func row(_ item: Item, _ target: String?) -> some View {
+        let marked = model.checked.contains(item.id)
+        return VStack(spacing:0) {
+            Button {
+                if marked { model.checked.remove(item.id) } else { model.checked.insert(item.id) }
+            } label: {
+                HStack(spacing:12) {
+                    Image(systemName:marked ? "checkmark.square.fill" : "square")
+                        .font(.system(size:22,weight:.semibold)).symbolRenderingMode(.palette)
+                        .foregroundStyle(marked ? Color.white : Color.ink.opacity(0.55), Color(red:0.04,green:0.47,blue:0.23))
+                    PackageIcon(item:item,side:picking ? 30 : 43)
+                    VStack(alignment:.leading,spacing:1) {
+                        Text(item.name).font(.system(size:picking ? 15 : 18,weight:.semibold))
+                            .lineLimit(1).truncationMode(.middle)
+                        if item.tap != "homebrew/core" && item.tap != "homebrew/cask" || item.pinned {
+                            Text((item.pinned ? tr("已鎖定 · ","Pinned · ") : "") + item.tap).font(.caption).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength:2)
+                    column(item.version)
+                    if let target { column(target == "latest" ? tr("未提供版本號","Unversioned") : target) }
+                }
+                .font(.system(size:picking ? 14 : 16,weight:.medium,design:.monospaced))
+                .padding(.horizontal,20).frame(height:picking ? 45 : 61).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(item.argument + " · " + item.version + (target.map{" → " + $0} ?? ""))
+                .accessibilityValue(marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
+            separator.opacity(0.5)
+        }
+    }
+    private var progressList: some View {
+        VStack(spacing:0) {
+            HStack {
+                Text(tr("項目","Item")).padding(.leading,56)
+                Spacer()
+                Text(tr("更新狀態","Update status")).frame(width:247,alignment:.leading)
+            }.font(.system(size:16,weight:.bold)).padding(.horizontal,18).frame(height:43)
+            separator
+            ScrollView {
+                LazyVStack(spacing:0) {
+                    ForEach(model.batch.order,id:\.self) { key in
+                        if let update = model.batch.updates[key], let status = model.batch.states[key] {
+                            let parents = model.batch.parents[key]?.sorted().joined(separator:", ")
+                            HStack(spacing:13) {
+                                PackageIcon(item:update.item,side:35)
+                                VStack(alignment:.leading,spacing:2) {
+                                    Text(update.item.name).font(.system(size:16,weight:.semibold))
+                                    if let parents { Text(tr("隨 \(parents) 升級","Required by \(parents)")).font(.caption) }
+                                    if !update.target.isEmpty { Text(update.item.version + " → " + update.target).font(.caption.monospacedDigit()) }
+                                }.lineLimit(2)
+                                Spacer()
+                                statusLabel(status).frame(width:247,alignment:.leading)
+                            }.padding(.horizontal,20).padding(.vertical,7)
+                            if let error = status.failure {
+                                Text(error).foregroundStyle(Color.rust).textSelection(.enabled)
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,21).padding(.bottom,8)
+                            }
+                            separator.opacity(0.55)
+                        }
+                    }
+                }
+            }
+            if model.batch.states.values.contains(.waiting) {
+                alert(tr("請查看待關閉 App 的儲存提示。最多等待 60 秒。","Check for save dialogs. Stein waits up to 60 seconds."))
+            } else if !model.batch.failures.isEmpty {
+                alert(tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items."))
+            }
+        }.padding(.vertical,5)
+    }
+    @ViewBuilder private func statusLabel(_ status: UpdateStatus) -> some View {
+        switch status {
+        case .waiting,.working,.preparing:
+            HStack { ProgressView().controlSize(.small); Text(status.title) }.font(.headline)
+        default:
+            let icon = status == .verified ? "checkmark.circle.fill" : status.failure != nil ? "xmark.circle.fill" :
+                status == .protected ? "lock.fill" : "clock"
+            Label(status.title, systemImage:icon).font(.headline)
+                .foregroundStyle(status == .verified ? Color.pine : status.failure != nil ? .rust : .bronze)
+        }
+    }
+    private func alert(_ message:String) -> some View {
+        ScrollView {
+            Label(message,systemImage:"exclamationmark.triangle.fill")
+                .font(.system(size:13,weight:.medium)).frame(maxWidth:.infinity,alignment:.leading)
+                .textSelection(.enabled)
+        }.frame(height:message.count < 68 ? 19 : 43).padding(8).foregroundStyle(Color.bronze)
+            .background(Color.gold.opacity(0.22),in:RoundedRectangle(cornerRadius:6)).padding(.horizontal,14).padding(.vertical,4)
+    }
+}
+
+struct PackageIcon: View {
+    let item: Item
+    let side: CGFloat
+    var body: some View {
+        let app = item.paths.first(where: { $0.hasSuffix(".app") })
+        Group {
+            if let sprite = Art.artwork[item.token] {
+                Image(nsImage:sprite).resizable().interpolation(.none).scaledToFit()
+            } else if let app {
+                Image(nsImage:NSWorkspace.shared.icon(forFile:app)).resizable().interpolation(.high).scaledToFit()
+            } else {
+                Image(nsImage:Art.parcel).resizable().interpolation(.none).scaledToFit()
+            }
+        }
+        .frame(width:side*1.7,height:side).accessibilityHidden(true)
+    }
+}
