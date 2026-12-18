@@ -162,7 +162,18 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertFalse(bundle.infoDictionary?["LSUIElement"] as? Bool ?? false)
         XCTAssertFalse(bundle.infoDictionary?["LSBackgroundOnly"] as? Bool ?? false)
         let icon = try XCTUnwrap(bundle.infoDictionary?["CFBundleIconFile"] as? String)
-        XCTAssertNotNil(bundle.url(forResource:icon,withExtension:nil))
+        XCTAssertEqual(icon,"SteinAskPass.icns")
+        let helperIcon = try XCTUnwrap(bundle.url(forResource:icon,withExtension:nil))
+        let resources = URL(fileURLWithPath:path).appendingPathComponent("Contents/Resources")
+        let hostIcon = resources.appendingPathComponent("Stein.icns")
+        XCTAssertFalse(FileManager.default.contentsEqual(atPath:helperIcon.path,andPath:hostIcon.path))
+        let artwork = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Design")
+        let helperImage = try XCTUnwrap(bundle.url(forResource:"Mug",withExtension:"png"))
+        XCTAssertTrue(FileManager.default.contentsEqual(atPath:helperImage.path,
+            andPath:artwork.appendingPathComponent("SteinAskPass-D.png").path))
+        XCTAssertTrue(FileManager.default.contentsEqual(atPath:resources.appendingPathComponent("Mug.png").path,
+            andPath:artwork.appendingPathComponent("Stein-D.png").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath:executable.path + "AskPass"))
         let process = Process()
         process.executableURL = helper

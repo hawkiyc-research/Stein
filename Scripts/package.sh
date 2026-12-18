@@ -13,7 +13,7 @@ identity="${STEIN_SIGN_IDENTITY:--}"
 if [[ -e "$app" ]]; then
     [[ ! -L "$app" && "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$contents/Info.plist")" == "app.stein.Stein" ]] || exit 1
 fi
-mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Library/LaunchAgents" ".build/Stein.iconset"
+mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Library/LaunchAgents" ".build/Stein.iconset" ".build/SteinAskPass.iconset"
 # Retain any previous flat helper outside the new bundle when rebuilding in place.
 if [[ -f "$contents/MacOS/SteinAskPass" ]]; then
     old="$(mktemp -d "$PWD/.build/old-askpass.XXXXXXXX")"
@@ -24,21 +24,37 @@ cp Packaging/SteinAskPass-Info.plist "$helper/Contents/Info.plist"
 cp Packaging/Info.plist "$contents/"
 cp Packaging/app.stein.Stein.login.plist "$contents/Library/LaunchAgents/"
 cp Design/Stein-D.png "$contents/Resources/Mug.png"
+cp Design/SteinAskPass-D.png "$helper/Contents/Resources/Mug.png"
 cp Design/Stein-update-selection.png "$contents/Resources/Selection.png"
 cp "$bin/Stein" "$bin/SteinLogin" "$contents/MacOS/"
 cp "$bin/SteinAskPass" "$helper/Contents/MacOS/"
-# Bound independent image conversions. Large source data is decoded once per size.
-export STEIN_ICONSET="$PWD/.build/Stein.iconset"
-printf '%s\n' 16 32 128 256 512 | xargs -n 1 -P 2 /bin/bash -ec '
+# Both icons have ten representations. Keep the image converters in one pool.
+# Reserve 128 MiB per converter and use at most half the available pages.
+icon_jobs=$(/usr/bin/vm_stat | /usr/bin/awk -v cpu="$(/usr/sbin/sysctl -n hw.ncpu)" -v jobs="$workers" '
+    NR == 1 { page = $(NF - 1) }
+    /^Pages (free|inactive):/ { pages += $3 }
+    END {
+        memory = int(pages * page / (2 * 128 * 1024 * 1024))
+        if (jobs > cpu - 1) jobs = cpu - 1
+        if (jobs > memory) jobs = memory
+        if (jobs > 4) jobs = 4
+        print (jobs > 1 ? int(jobs) : 1)
+    }
+')
+for name in Stein SteinAskPass; do
+    for size in 16 32 128 256 512; do printf '%s %s\n' "$name" "$size"; done
+done | /usr/bin/xargs -n 2 -P "$icon_jobs" /bin/bash -ec '
+    name="$1"
     for scale in 1 2; do
-        size=$(($1 * scale))
+        size=$(($2 * scale))
         suffix=""
         if [[ "$scale" = 2 ]]; then suffix="@2x"; fi
-        /usr/bin/sips -z "$size" "$size" Design/Stein-D.png --out "$STEIN_ICONSET/icon_${1}x${1}$suffix.png" >/dev/null
+        /usr/bin/sips -z "$size" "$size" "Design/$name-D.png" \
+            --out ".build/$name.iconset/icon_${2}x${2}$suffix.png" >/dev/null
     done
 ' icon
 /usr/bin/iconutil -c icns .build/Stein.iconset -o "$contents/Resources/Stein.icns"
-cp "$contents/Resources/Mug.png" "$contents/Resources/Stein.icns" "$helper/Contents/Resources/"
+/usr/bin/iconutil -c icns .build/SteinAskPass.iconset -o "$helper/Contents/Resources/SteinAskPass.icns"
 /usr/bin/plutil -lint "$helper/Contents/Info.plist" "$contents/Info.plist" "$contents/Library/LaunchAgents/app.stein.Stein.login.plist"
 /usr/bin/codesign --force --sign "$identity" --identifier app.stein.Stein.login "$contents/MacOS/SteinLogin"
 /usr/bin/codesign --force --sign "$identity" --identifier app.stein.Stein.askpass "$helper"

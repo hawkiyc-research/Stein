@@ -55,7 +55,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 在完整封裝的 Stein 中，已知需要管理員授權的項目會顯示提示，仍可勾選。只有確認更新後，Homebrew 才能透過 [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) 讓 sudo 開啟隨附的 SteinAskPass 視窗。請確認顯示的套件和預期的更新相符。密碼預設遮蔽，按住「按住顯示」可查看，放開即隱藏。背景檢查和相依預覽不要求密碼。
 
-每個更新項目分開處理授權。等待輸入時，Stein 的進度頁會標出項目並顯示「等待管理員授權」。SteinAskPass 是獨立的 App，有自己的 Dock 圖示和視窗。可點選該圖示，或在進度頁按「重新顯示授權視窗」找回原本的輸入框。SteinAskPass 在確認或取消後結束。關閉授權視窗或在 SteinAskPass 按 ⌘Q 等同取消。
+每個更新項目分開處理授權。等待輸入時，Stein 的進度頁會標出項目並顯示「等待管理員授權」。SteinAskPass 是獨立的 App，Dock 圖示的啤酒杯右下角有紫色的 `>_` 徽章。可點選該圖示，或在進度頁按「重新顯示授權視窗」找回原本的輸入框。SteinAskPass 在確認或取消後結束。關閉授權視窗或在 SteinAskPass 按 ⌘Q 等同取消。
 
 **使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。** 取消會把該項延後 24 小時。Stein 等待 Homebrew 結束後重新查核安裝紀錄。取消不保證回復原狀，若有警告請檢查安裝。
 
@@ -158,7 +158,7 @@ Stein uses the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources w
 
 In the packaged app, known updates requiring administrator privileges remain selectable and carry a warning. After you approve an upgrade, Homebrew can use [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) to let sudo invoke the bundled SteinAskPass window. Check that the package matches the intended update. Hold the reveal button to see the masked password. Background checks and previews cannot request a password.
 
-Each upgrade has its own authorization session. When input is needed, the progress view identifies the item and shows “Waiting for authorization”. SteinAskPass runs separately with its own Dock icon and window. Click that icon or choose “Show Authorization Window” in Stein to return to the existing prompt. SteinAskPass exits after confirmation or cancellation. Closing the prompt or pressing ⌘Q in SteinAskPass cancels the request.
+Each upgrade has its own authorization session. When input is needed, the progress view identifies the item and shows “Waiting for authorization”. SteinAskPass runs separately. Look for the purple `>_` badge on the lower right of its beer mug in the Dock. Click that icon or choose “Show Authorization Window” in Stein to return to the existing prompt. SteinAskPass exits after confirmation or cancellation. Closing the prompt or pressing ⌘Q in SteinAskPass cancels the request.
 
 **If you cancel authorization, Homebrew may already have started removing the previous version or installing dependencies.** Stein defers the item for 24 hours and rechecks receipts once Homebrew exits. Cancellation does not guarantee rollback. Review any installation warning.
 

@@ -14,7 +14,9 @@
 
 ### SteinAskPass 授權圖示
 
-獨立授權工具沿用 Stein 的啤酒杯和雙箭頭，在右下角疊加像素徽章。四款候選依序為掛鎖、鑰匙、鎖孔盾牌和終端機提示符號。比較圖下排以 48 pt 顯示，每組左側為 Stein，右側為 SteinAskPass。
+**選用 [D 版終端機提示符號](SteinAskPass-D.png)。** SteinAskPass 的 Dock 圖示和授權視窗沿用 Stein 的啤酒杯與雙箭頭，右下角加上紫色外框和薄荷綠 `>_` 符號。主程式繼續使用原圖示。封裝時兩者分別產生 `SteinAskPass.icns` 和 `Stein.icns`。
+
+四款候選依序為掛鎖、鑰匙、鎖孔盾牌和終端機提示符號。比較圖下排以 48 pt 顯示，每組左側為 Stein，右側為 SteinAskPass。
 
 ![四款授權圖示與 Dock 尺寸比較](SteinAskPass-concepts-01.png)
 
@@ -40,7 +42,9 @@ The built-in imagegen tool generated all three images. The packaging script crea
 
 ### SteinAskPass authorization icon
 
-The standalone helper keeps the original Stein mug and chevrons. The [comparison sheet](SteinAskPass-concepts-01.png) shows four lower-right pixel badges, a padlock, key, shield with a keyhole and terminal prompt. In each 48 pt pair, Stein appears on the left and SteinAskPass on the right.
+**[Option D, the terminal prompt](SteinAskPass-D.png), was selected.** The SteinAskPass Dock icon and authorization window use the original mug and chevrons with a purple terminal and mint `>_` in the lower right. Packaging creates `SteinAskPass.icns` for the helper and preserves the original `Stein.icns` for the main app.
+
+The [comparison sheet](SteinAskPass-concepts-01.png) shows four lower-right pixel badges, a padlock, key, shield with a keyhole and terminal prompt. In each 48 pt pair, Stein appears on the left and SteinAskPass on the right.
 
 ### Round 1 · Concept board
 

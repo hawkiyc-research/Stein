@@ -95,7 +95,7 @@ import SteinAuthorization
         let icon = NSImageView(frame:NSRect(x:17,y:264,width:62,height:62))
         if let url = Bundle.main.url(forResource:"Mug",withExtension:"png") { icon.image = NSImage(contentsOf:url) }
         #if DEBUG
-        if icon.image == nil { icon.image = NSImage(contentsOfFile:"Design/Stein-D.png") }
+        if icon.image == nil { icon.image = NSImage(contentsOfFile:"Design/SteinAskPass-D.png") }
         #endif
         contents.addSubview(icon)
         label(chinese ? "授權 Homebrew 更新" : "Authorize Homebrew update",
