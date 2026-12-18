@@ -1,0 +1,14 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "Stein",
+    platforms: [.macOS(.v14)],
+    products: [.executable(name: "Stein", targets: ["Stein"])],
+    targets: [
+        .target(name: "SteinCore"),
+        .executableTarget(name: "Stein", dependencies: ["SteinCore"]),
+        .executableTarget(name: "SteinLogin"),
+        .testTarget(name: "SteinCoreTests", dependencies: ["SteinCore"])
+    ]
+)

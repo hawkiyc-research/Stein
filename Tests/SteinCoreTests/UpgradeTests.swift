@@ -1,0 +1,160 @@
+import XCTest
+@testable import SteinCore
+
+private let f = Item(token: "f", version: "1")
+private let a = Item(token: "a", version: "1", dependencies: [f.dependencyKey])
+private let b = Item(token: "b", version: "1", dependencies: [f.dependencyKey])
+private let e = Item(token: "e", version: "1")
+private let all = [a,b,e,f]
+private let monitor = Set(all.map(\.id))
+
+private actor Store: UpgradeService {
+    var attempted: [String] = []
+    var done = Set<String>()
+    let timeout: String?
+    let touch: Bool
+    init(timeout: String? = nil, touch: Bool = true) { self.timeout = timeout; self.touch = touch }
+    func read() -> [Item] {
+        all.map { done.contains($0.id) ? Item(token:$0.token,version:"2",dependencies:$0.dependencies) : $0 }
+    }
+    func preview(_ update: Update, installed: [Item]) -> Plan {
+        Plan(root: update, dependencies: touch && !done.contains(f.id) && [a,b].contains(update.item) ? [Update(f,"2")] : [])
+    }
+    func apply(_ target: Update) throws {
+        attempted.append(target.id)
+        if timeout == target.id { throw SteinError("curl: (28) Homebrew operation timed out") }
+        done.insert(target.id)
+        if touch && [a,b].contains(target.item) { done.insert(f.id) }
+    }
+    func verify(_ change: Update, installed: [Item]) throws {
+        guard done.contains(change.id) else { throw SteinError("verification") }
+    }
+}
+@MainActor private final class Operator: Interaction {
+    var busy: Set<String> = [a.id]
+    var later = false
+    var allowChanges = true
+    var asked = 0
+    var prompts = 0
+    var exitResult = ExitOutcome.stopped
+    var quitCalls = 0
+    func running(in installed: [Item]) async throws -> Set<String> { busy }
+    func allow(_ dependency: Update, for roots: [Update]) async -> Bool { asked += 1; return allowChanges }
+    func choices(for items: [Item]) async -> [String : ExitChoice] {
+        prompts += 1
+        return Dictionary(uniqueKeysWithValues: items.map { ($0.id,later ? .later : .quit) })
+    }
+    func quit(_ item: Item) async -> ExitOutcome {
+        quitCalls += 1
+        if exitResult == .stopped { busy.remove(item.id) }
+        return exitResult
+    }
+    func progress(_ state: BatchResult) {}
+}
+
+final class UpgradeTests: XCTestCase {
+    private let batch = [a,b,e].map { Update($0,"2") }
+
+    @MainActor func testRunningUncheckedAStopsBAndFButNotE() async {
+        let ui = Operator(), store = Store()
+        let r = await Upgrade(service:store,ui:ui).run(Array(batch.dropFirst()),monitored:monitor)
+        XCTAssertEqual(ui.prompts,0)
+        XCTAssertEqual(r.states[b.id],.deferred)
+        XCTAssertEqual(r.states[f.id],.protected)
+        XCTAssertEqual(r.states[e.id],.verified)
+        let calls = await store.attempted
+        XCTAssertEqual(calls,[e.id])
+    }
+    @MainActor func testLaterProtectsBAndF() async {
+        let ui = Operator(), store = Store()
+        ui.later = true
+        let r = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(r.ids(.deferred),[a.id,b.id])
+        XCTAssertEqual(r.states[f.id],.protected)
+        XCTAssertEqual(ui.quitCalls,0)
+        XCTAssertEqual(r.states[e.id],.verified)
+    }
+    @MainActor func testQuitTimeoutIsAFailureAndProtectsF() async {
+        let ui = Operator(), store = Store()
+        ui.exitResult = .timedOut
+        let r = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(r.failures,[batch[0]])
+        XCTAssertEqual(r.states[b.id],.deferred)
+        XCTAssertEqual(r.states[f.id],.protected)
+        XCTAssertEqual(r.states[e.id],.verified)
+        XCTAssertTrue(ui.busy.contains(a.id))
+        let attempts = await store.attempted
+        XCTAssertEqual(attempts,[e.id])
+    }
+    @MainActor func testClosedABrewTimeoutStillUpgradesBandF() async {
+        let ui = Operator(), store = Store(timeout:a.id)
+        let r = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.quitCalls,1)
+        XCTAssertEqual(ui.asked,0)
+        XCTAssertEqual(r.failures,[batch[0]])
+        XCTAssertTrue(r.states[a.id]?.failure?.contains("(28)") == true)
+        XCTAssertEqual(r.ids(.verified),[b.id,f.id,e.id])
+        let calls = await store.attempted
+        XCTAssertEqual(calls,[a.id,b.id,e.id])
+    }
+    @MainActor func testNoFChangeAllowsB() async {
+        let ui = Operator()
+        let r = await Upgrade(service:Store(touch:false),ui:ui).run(Array(batch.dropFirst()),monitored:monitor)
+        XCTAssertEqual(r.ids(.verified),[b.id,e.id])
+    }
+    @MainActor func testConsentOnceForSharedDependency() async {
+        let ui = Operator()
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor.subtracting([f.id]))
+        XCTAssertEqual(ui.asked,1)
+        XCTAssertEqual(r.ids(.verified),monitor)
+    }
+    @MainActor func testDeclineIsNextVersionOnly() async {
+        let ui = Operator()
+        ui.allowChanges = false
+        let monitored = monitor.subtracting([f.id])
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitored)
+        XCTAssertEqual(ui.asked,1)
+        XCTAssertEqual(ui.quitCalls,0)
+        XCTAssertEqual(r.ids(.nextVersion),[a.id,b.id])
+        XCTAssertEqual(r.states[e.id],.verified)
+        var settings = Preferences()
+        settings.confirm(all,selection:monitored)
+        r.saveDecisions(to:&settings,candidates:batch)
+        XCTAssertFalse(settings.monitored!.contains(f.id))
+        XCTAssertTrue(settings.visible(Array(batch.prefix(2)),manual:false,now:.distantFuture).isEmpty)
+        XCTAssertEqual(settings.visible([Update(a,"3"),batch[1]],manual:false).count,2)
+    }
+    func testTransitiveClosureHandlesCycle() {
+        let x = Item(token:"x",version:"1",dependencies:["formula:y"])
+        let y = Item(token:"y",version:"1",dependencies:["formula:x","formula:f"])
+        XCTAssertEqual(DependencyGraph([x,y,f,e]).protected(by:[x.id]),[x.id,y.id,f.id])
+    }
+    func testHomebrew7PlansAndUnexpectedChanges() throws {
+        let output = """
+        ==> Would install 1 dependency:
+        newlib   3.1
+        ==> Would upgrade 1 dependency:
+        f     1  -> 2
+        ==> Would upgrade 1 requested outdated package
+        a     1 -> 2 (27MB)
+        """
+        let p = try Preview.parse(output,root:batch[0],installed:all)
+        XCTAssertEqual(p.dependencies.map(\.item.token),["newlib","f"])
+        XCTAssertThrowsError(try Preview.parse(output.replacingOccurrences(of:"1 dependency:",with:"2 dependencies:"),root:batch[0],installed:all))
+        XCTAssertThrowsError(try Preview.parse(output,root:Update(a,"3"),installed:all))
+    }
+    func testActualBrewReadAndPreview() async throws {
+        guard ProcessInfo.processInfo.environment["STEIN_LOCAL_CHECK"] == "1" else { throw XCTSkip("Opt-in smoke test") }
+        let inventory = try Inventory.locate()
+        let items = try await inventory.read()
+        let sampled = items.filter { ["awscli","tendedero","xnviewmp","gcloud-cli"].contains($0.token) }
+        let brew = Homebrew(inventory:inventory)
+        let scan = try await brew.check(sampled, refresh:false)
+        XCTAssertTrue(scan.issues.isEmpty, scan.issues.joined())
+        XCTAssertEqual(scan.checked.count,sampled.count)
+        for candidate in scan.updates {
+            let plan = try await brew.preview(candidate,installed:items)
+            print("Read-only preview",candidate.item.name,plan.dependencies.count)
+        }
+    }
+}

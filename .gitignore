@@ -1,0 +1,13 @@
+.build/
+build/
+dist/
+.swiftpm/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+.worktrees/
+.env
+*.p12
+*.p8
+*.key
+*.mobileprovision
