@@ -24,7 +24,7 @@
 
 - **第一版可選擇監控**所有已安裝的 Formula、Cask、相依套件、CLI 與既有第三方 Tap 的項目。顯示名稱及 Homebrew 可提供的目標版本。保留原有安裝來源、使用者設定及版本鎖定。
 - **第一版範圍外**包括非 Homebrew 安裝的軟體、跨套件管理器升級、無人同意就安裝套件、擅自解除鎖定、刪除 Homebrew 管理範圍外的同名 App、代管密碼及自行架設推播伺服器。
-- **圖示**採用[第二輪 D](BrewBell-concepts-02.png)的深綠底、像素啤酒杯與雙上箭頭。[獨立 PNG](BrewBell-D.png)與[設計紀錄](Icon-design.md)供後續製作使用。
+- **圖示**採用[第二輪 D](Stein-concepts-02.png)的深綠底、像素啤酒杯與雙上箭頭。[獨立 PNG](Stein-D.png)與[設計紀錄](Icon-design.md)供後續製作使用。
 - **名稱與介面**採用 Stein。[Stein](https://www.dictionary.com/browse/stein) 在此取德式啤酒杯之意，與 D 版圖示呼應。所有視窗延續精緻的復古像素風格。沿用第一版山林與小酒廠橫幅，保留拱窗內原版的銅製麥汁煮沸鍋。標題插畫、狀態圖案與按鈕保留像素細節，繁中與英文內文使用清晰的系統字體，版本號以等寬數字對齊。狀態同時使用文字與圖示。參考[視覺設計與概念圖](Stein-interface.md)。
 
 ### 2. 監控項目與啟動方式
@@ -227,7 +227,7 @@ Stein helps Mac users maintain infrequently opened apps, command-line tools and 
 
 - **Available for monitoring** are all installed formulae, casks, dependencies, CLI tools and items from existing third-party taps. Show names and available target versions. Respect installation sources, settings and pins.
 - **Outside the first release** are software installed outside Homebrew, cross-manager upgrades, unattended package installation without user confirmation, removing pins, deleting unrelated app copies, storing passwords and running a custom push server.
-- **Artwork** uses [round two, option D](BrewBell-concepts-02.png), with a dark green tile, pixel-art mug and two upward chevrons. See the [standalone PNG](BrewBell-D.png) and [design record](Icon-design.md).
+- **Artwork** uses [round two, option D](Stein-concepts-02.png), with a dark green tile, pixel-art mug and two upward chevrons. See the [standalone PNG](Stein-D.png) and [design record](Icon-design.md).
 - **Name and interface.** [Stein](https://www.dictionary.com/browse/stein) refers to a traditional German beer mug and matches icon D. All windows share a refined retro aesthetic. Keep the original banner with wooded hills, a small brewery and the original copper wort kettles inside its arched windows. Use pixel art in headers, status symbols and button details. Use readable system type for Traditional Chinese and English, tabular digits for versions, and text alongside status icons. See [visual direction and mockups](Stein-interface.md).
 
 ### 2. Monitoring and launch behavior

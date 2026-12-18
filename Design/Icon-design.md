@@ -6,13 +6,13 @@
 
 | 檔案 | 用途 |
 | --- | --- |
-| [BrewBell-D.png](BrewBell-D.png) | 選定的透明背景單圖，1254 × 1254，供後續製作 macOS 圖示 |
-| [BrewBell-concepts-02.png](BrewBell-concepts-02.png) | A 與 D 的第二輪比較圖，右側為確認的造型參考 |
-| [BrewBell-concepts-01.png](BrewBell-concepts-01.png) | 第一輪 A、B、C、D 四種方向 |
+| [Stein-D.png](Stein-D.png) | 選定的透明背景單圖，1254 × 1254，供後續製作 macOS 圖示 |
+| [Stein-concepts-02.png](Stein-concepts-02.png) | A 與 D 的第二輪比較圖，右側為確認的造型參考 |
+| [Stein-concepts-01.png](Stein-concepts-01.png) | 第一輪 A、B、C、D 四種方向 |
 
-![選定的 Stein 像素啤酒杯](BrewBell-D.png)
+![選定的 Stein 像素啤酒杯](Stein-D.png)
 
-Stein 取德式啤酒杯之意。原始圖檔保留 BrewBell 檔名以維持既有連結。視窗如何延續圖示的配色和像素細節，見[介面設計與概念圖](Stein-interface.md)。
+Stein 取德式啤酒杯之意。視窗如何延續圖示的配色和像素細節，見[介面設計與概念圖](Stein-interface.md)。
 
 使用內建 imagegen 產生概念圖及兩次修訂。第一輪比較寫實、扁平、黏土和像素風。第二輪將 A 的循環符號改成上箭頭，將 D 的星星換成像素雙上箭頭。第三輪取 D 的視覺設計，移除標籤與比較圖背景。英文段落保留實際使用的提示詞。封裝腳本會從 D 版 PNG 建立 macOS 的多尺寸 ICNS 圖示。
 
@@ -20,15 +20,15 @@ Stein 取德式啤酒杯之意。原始圖檔保留 BrewBell 檔名以維持既�
 
 ## English
 
-Stein takes its name from the German beer mug. The original artwork retains the BrewBell filenames to preserve existing links. See [interface design and mockups](Stein-interface.md) for the window palette and pixel details.
+Stein takes its name from the German beer mug. See [interface design and mockups](Stein-interface.md) for the window palette and pixel details.
 
 **Round two, option D was selected.** A pixel-art amber beer mug sits on a dark green tile with two mint upward chevrons in the top right. Broad steps and high contrast are intended to keep the upgrade mark readable in the Dock. The standalone artwork was regenerated from the approved board and may differ slightly at the pixel level.
 
 | File | Purpose |
 | --- | --- |
-| [BrewBell-D.png](BrewBell-D.png) | Selected standalone 1254 × 1254 RGBA artwork for future macOS icon production |
-| [BrewBell-concepts-02.png](BrewBell-concepts-02.png) | Second-round comparison of A and D, with the approved reference on the right |
-| [BrewBell-concepts-01.png](BrewBell-concepts-01.png) | Initial exploration of four directions |
+| [Stein-D.png](Stein-D.png) | Selected standalone 1254 × 1254 RGBA artwork for future macOS icon production |
+| [Stein-concepts-02.png](Stein-concepts-02.png) | Second-round comparison of A and D, with the approved reference on the right |
+| [Stein-concepts-01.png](Stein-concepts-01.png) | Initial exploration of four directions |
 
 The built-in imagegen tool generated all three images. The packaging script creates a multi-resolution macOS ICNS file from the standalone D artwork.
 
@@ -45,7 +45,7 @@ Perfectly aligned 2x2 composition, square artboard, every letter centered below 
 
 ### Round 2 · A and D revision
 
-Input image — [first board](BrewBell-concepts-01.png).
+Input image — [first board](Stein-concepts-01.png).
 
 ```text
 Use the attached concept board as the exact reference for a narrow design revision. Make ONE landscape 2:1 comparison board containing only the TOP LEFT icon A and the BOTTOM RIGHT icon D from the reference, enlarged and set side-by-side, left A, right D. Preserve the existing matching superellipse tile shapes, background, original colors, materials, underlying mug forms and handles, contact shadows, foam shapes, and each icon's distinctive rendering. Two identically sized straight-on square tiles fully in frame with quiet slim warm-white gutters. Put only a small clean graphite letter A centered below the left tile, and D centered below the right tile, outside the tiles, exactly as before. No other text, no heading. No B or C.
@@ -55,7 +55,7 @@ D (right): preserve the dark forest green tile, EXACT warm golden retro 16-bit p
 
 ### Round 3 · Selected standalone artwork
 
-Input image — [second board](BrewBell-concepts-02.png). The area outside the tile is transparent.
+Input image — [second board](Stein-concepts-02.png). The area outside the tile is transparent.
 
 ```text
 Use the attached comparison board as the edit source. Extract ONLY icon D, the green tile on the RIGHT. Return a single large square standalone macOS app icon with the outside of its rounded square fully transparent. The approved design must be preserved as faithfully as possible. Reproduce the entire original green rounded square tile, its green gently shaded bevel, the exact familiar amber pixel tankard with cream foam, right-side square loop handle, warm amber stepped highlights, and the same two bright mint GREEN pixelated upward chevrons stacked in the top right. Keep the same scale and placement inside the tile. The beer mug is the hero, sitting slightly left of center with the golden rectangular handle to the right. The two upward chevrons lie entirely inside the top right corner above the handle. Maintain the simple 16-bit chunky, hard square pixel geometry, short shadows and original colors with no added detail. Make it a clean isolated asset, straight-on, centered, tile filling nearly the whole square image with equal very narrow transparent margins on all sides. No letter D, no A, no text of any kind, no blue icon, no light backdrop or outer drop shadow, no stars or glints outside the mug, no curved arrows, no new objects. Only the right icon, intact, with transparency outside its rounded green tile.

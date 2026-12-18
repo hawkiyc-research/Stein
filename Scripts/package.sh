@@ -15,7 +15,7 @@ fi
 mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Library/LaunchAgents" ".build/Stein.iconset"
 cp Packaging/Info.plist "$contents/"
 cp Packaging/app.stein.Stein.login.plist "$contents/Library/LaunchAgents/"
-cp Design/BrewBell-D.png "$contents/Resources/Mug.png"
+cp Design/Stein-D.png "$contents/Resources/Mug.png"
 cp Design/Stein-update-selection.png "$contents/Resources/Selection.png"
 cp "$bin/Stein" "$bin/SteinLogin" "$bin/SteinAskPass" "$contents/MacOS/"
 # Bound independent image conversions. Large source data is decoded once per size.
@@ -25,7 +25,7 @@ printf '%s\n' 16 32 128 256 512 | xargs -n 1 -P 2 /bin/bash -ec '
         size=$(($1 * scale))
         suffix=""
         if [[ "$scale" = 2 ]]; then suffix="@2x"; fi
-        /usr/bin/sips -z "$size" "$size" Design/BrewBell-D.png --out "$STEIN_ICONSET/icon_${1}x${1}$suffix.png" >/dev/null
+        /usr/bin/sips -z "$size" "$size" Design/Stein-D.png --out "$STEIN_ICONSET/icon_${1}x${1}$suffix.png" >/dev/null
     done
 ' icon
 /usr/bin/iconutil -c icns .build/Stein.iconset -o "$contents/Resources/Stein.icns"

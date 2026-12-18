@@ -2,9 +2,9 @@
 
 ## 繁體中文
 
-Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [D 版啤酒杯與雙上箭頭](BrewBell-D.png)、標題和狀態。中央留出暮色中的山林，右側只留一座小型釀酒廠，配上啤酒花招牌與暖色窗光。兩扇拱窗保留第一版的銅製麥汁煮沸鍋。插畫收在金色分隔線上方，保留清楚的閱讀區。
+Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [D 版啤酒杯與雙上箭頭](Stein-D.png)、標題和狀態。中央留出暮色中的山林，右側只留一座小型釀酒廠，配上啤酒花招牌與暖色窗光。兩扇拱窗保留第一版的銅製麥汁煮沸鍋。插畫收在金色分隔線上方，保留清楚的閱讀區。
 
-以下兩張圖為 1448 × 1086 的靜態設計稿，使用內建 imagegen 工具製作。圖中的程式、版本、勾選狀態和更新結果都是範例。功能與提醒規則以[需求與驗收規格](BrewBell-requirements.md)為準。
+以下兩張圖為 1448 × 1086 的靜態設計稿，使用內建 imagegen 工具製作。圖中的程式、版本、勾選狀態和更新結果都是範例。功能與提醒規則以[需求與驗收規格](Stein-requirements.md)為準。
 
 ### 可用更新
 
@@ -29,9 +29,9 @@ Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [
 
 ## English
 
-Stein takes its name from the German beer mug. The original composition places [icon D with its twin upward chevrons](BrewBell-D.png), the title and the status on the left. Wooded hills at dusk leave open space in the center. A small brewery with a hop sign and warm windows sits to the right. The original copper wort kettles are visible through the two arched windows. The illustration stays above the gold divider so the content remains easy to read.
+Stein takes its name from the German beer mug. The original composition places [icon D with its twin upward chevrons](Stein-D.png), the title and the status on the left. Wooded hills at dusk leave open space in the center. A small brewery with a hop sign and warm windows sits to the right. The original copper wort kettles are visible through the two arched windows. The illustration stays above the gold divider so the content remains easy to read.
 
-These two static 1448 × 1086 concept images were created with the built-in imagegen tool. The package names, versions, selections and results are illustrative. See the [requirements and acceptance criteria](BrewBell-requirements.md) for behavior and reminder rules.
+These two static 1448 × 1086 concept images were created with the built-in imagegen tool. The package names, versions, selections and results are illustrative. See the [requirements and acceptance criteria](Stein-requirements.md) for behavior and reminder rules.
 
 ### Available updates
 

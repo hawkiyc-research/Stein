@@ -23,7 +23,7 @@ extension Color {
         #endif
     }
     static let original = load("Selection",source:"Stein-update-selection.png")
-    static let icon = load("Mug",source:"BrewBell-D.png") ?? NSApp.applicationIconImage!
+    static let icon = load("Mug",source:"Stein-D.png") ?? NSApp.applicationIconImage!
     // Only the landscape and decorative sprites are drawn from the design board.
     // All type, controls, selection and progress data are live views.
     static func sprite(_ frame: CGRect, maskPaper: Bool = true) -> NSImage {

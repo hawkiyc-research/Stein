@@ -78,7 +78,7 @@ STEIN_LOCAL_CHECK=1 swift test
 
 在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證多實例、內嵌與同目錄的輔助程式、拒絕退出、途中新增實例和單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章、停止工具與執行中實例的分組，不會啟停 Docker。
 
-請參閱[產品需求與驗收規格](Design/BrewBell-requirements.md)及[介面設計](Design/Stein-interface.md)。
+請參閱[產品需求與驗收規格](Design/Stein-requirements.md)及[介面設計](Design/Stein-interface.md)。
 
 ---
 
@@ -160,4 +160,4 @@ STEIN_LOCAL_CHECK=1 swift test
 
 On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and tests multiple instances, embedded and adjacent helpers, refusal, new launches during shutdown and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature, stop tool and active instance grouping without starting or stopping Docker.
 
-See the [requirements and acceptance criteria](Design/BrewBell-requirements.md) and [interface design](Design/Stein-interface.md).
+See the [requirements and acceptance criteria](Design/Stein-requirements.md) and [interface design](Design/Stein-interface.md).
