@@ -6,10 +6,12 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [.executable(name: "Stein", targets: ["Stein"])],
     targets: [
-        .target(name: "SteinCore"),
+        .target(name: "SteinAuthorization"),
+        .executableTarget(name: "SteinAskPass", dependencies: ["SteinAuthorization"]),
+        .target(name: "SteinCore", dependencies: ["SteinAuthorization"]),
         .executableTarget(name: "Stein", dependencies: ["SteinCore"]),
         .executableTarget(name: "SteinLogin"),
-        .testTarget(name: "SteinCoreTests", dependencies: ["SteinCore"]),
+        .testTarget(name: "SteinCoreTests", dependencies: ["SteinCore","SteinAuthorization"]),
         .testTarget(name: "SteinAppTests", dependencies: ["Stein","SteinCore"])
     ]
 )

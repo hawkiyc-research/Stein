@@ -4,7 +4,11 @@ import XCTest
 private actor Commands: Executing {
     private(set) var invocations: [[String]] = []
     let respond: @Sendable ([String]) throws -> Output
-    init(respond: @escaping @Sendable ([String]) throws -> Output) { self.respond = respond }
+    nonisolated let canAuthorize: Bool
+    init(canAuthorize: Bool = false, respond: @escaping @Sendable ([String]) throws -> Output) {
+        self.canAuthorize = canAuthorize
+        self.respond = respond
+    }
     func run(_ args: [String]) throws -> Output {
         invocations.append(args)
         return try respond(args)
@@ -144,6 +148,28 @@ final class HomebrewTests: XCTestCase {
         XCTAssertTrue(ManualUpdate.elevatedRemoval([
             ["uninstall_preflight_steps":[["steps":[["type":"run","sudo":true]]]]]
         ]))
+    }
+
+    func testAuthorizedCaskCanBeSelectedPreviewedAndUpgraded() async throws {
+        let commands = Commands(canAuthorize:true) { args in
+            switch args.first {
+            case "outdated": return result(#"{"formulae":[],"casks":[{"name":"sample","current_version":"2"}]}"#,1)
+            case "info": return result(#"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[{"pkg":["Example.pkg"]}]}]}"#)
+            case "deps": return result()
+            case "upgrade": return args.contains("--dry-run") ? result("==> Would upgrade 1 outdated package:\nsample 1 -> 2") : result()
+            default: throw SteinError("Unexpected command")
+            }
+        }
+        let brew = Homebrew(inventory:inventory,process:commands)
+        let report = try await brew.check([cask],refresh:false)
+        XCTAssertEqual(report.needsAuthorization,[cask.id])
+        XCTAssertTrue(report.manual.isEmpty)
+        let update = try XCTUnwrap(report.updates.first)
+        let plan = try await brew.preview(update,installed:[cask])
+        try await brew.apply(plan.root)
+        let calls = await commands.invocations
+        XCTAssertEqual(calls.last,["upgrade","--cask","--greedy","sample"])
+        XCTAssertEqual(calls.filter { $0.first == "upgrade" && !$0.contains("--dry-run") }.count,1)
     }
 
     func testNewPkgOrInstallerRequiresManualUpdateWithoutQuitOrUpgrade() async throws {

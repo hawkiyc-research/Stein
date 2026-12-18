@@ -197,6 +197,13 @@ struct SteinView: View {
                 .disabled(manual)
                 .accessibilityValue(manual ? tr("需要 sudo 權限","Requires sudo") : marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
             if manual { terminalInstructions(item) }
+            if !picking && model.authorizationIDs.contains(item.id) {
+                Label(tr("需要 sudo 權限，更新時可能會要求輸入 Mac 密碼。",
+                         "Requires sudo. You may be asked for your Mac password during the upgrade."),
+                      systemImage:"lock.shield")
+                    .font(.system(size:13,weight:.semibold)).foregroundStyle(Color.bronze)
+                    .padding(.horizontal,21).padding(.bottom,8)
+            }
             separator.opacity(0.5)
         }
     }

@@ -1,4 +1,5 @@
 import Foundation
+import SteinAuthorization
 
 struct Output: Sendable {
     let code: Int32
@@ -15,10 +16,49 @@ struct Output: Sendable {
 
 protocol Executing: Sendable {
     func run(_ args: [String]) async throws -> Output
+    var canAuthorize: Bool { get }
+}
+
+extension Executing {
+    var canAuthorize: Bool { false }
+}
+
+struct AuthorizationCancelled: Error {}
+
+// Only an explicitly selected upgrade gets a single-use connection to the helper.
+// The password pipe belongs to sudo. Stein only observes success or cancellation.
+struct UpgradeAuthorization {
+    let signal: AuthorizationSignal
+
+    static func configure(_ env: inout [String:String], args: [String], validatedTool: String?) throws -> Self? {
+        for key in AskPass.keys { env[key] = nil }
+        guard args.first == "upgrade", !args.contains("--dry-run"),
+              let name = args.last, args.count > 2, AskPass.validName(name),
+              env["HOMEBREW_NO_SUDO"] == nil, let validatedTool else {
+            env["HOMEBREW_NO_SUDO"] = "1"
+            return nil
+        }
+        guard let signal = AuthorizationSignal.create() else { throw AdministratorRequired() }
+        env["SUDO_ASKPASS"] = validatedTool
+        env[AskPass.session] = signal.id.uuidString
+        env[AskPass.parent] = String(getpid())
+        env[AskPass.package] = name
+        return Self(signal:signal)
+    }
+
+    func finish() throws {
+        switch signal.state {
+        case .active: break
+        case .cancelled: throw AuthorizationCancelled()
+        case .unavailable: throw AdministratorRequired()
+        }
+    }
 }
 
 struct BrewProcess: Executing {
     let binary: URL
+    private static let installedTool = AskPass.bundledTool().flatMap { AskPass.validateTool($0) ? $0 : nil }
+    var canAuthorize: Bool { Self.installedTool != nil }
     private final class Capture: @unchecked Sendable {
         var data = Data()
         var exceeded = false
@@ -48,14 +88,25 @@ struct BrewProcess: Executing {
                 var env = ProcessInfo.processInfo.environment
                 env["PATH"] = binary.deletingLastPathComponent().path + ":/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
                 for key in ["NO_AUTO_UPDATE", "NO_ANALYTICS", "NO_INSTALLED_DEPENDENTS_CHECK",
-                            "NO_INSTALL_CLEANUP", "NO_COLOR", "NO_ENV_HINTS", "NO_ASK", "NO_UPGRADE_QUIT_CASKS", "NO_SUDO"] {
+                            "NO_INSTALL_CLEANUP", "NO_COLOR", "NO_ENV_HINTS", "NO_ASK", "NO_UPGRADE_QUIT_CASKS"] {
                     env["HOMEBREW_" + key] = "1"
                 }
                 env["LC_ALL"] = "en_US.UTF-8"
                 env["GIT_TERMINAL_PROMPT"] = "0"
                 env["HOMEBREW_NO_EMOJI"] = "1"
                 env["NONINTERACTIVE"] = "1"
-                env.removeValue(forKey:"SUDO_ASKPASS")
+                let authorization: UpgradeAuthorization?
+                do {
+                    var tool: String?
+                    if args.first == "upgrade", !args.contains("--dry-run"), let path = Self.installedTool {
+                        guard AskPass.validateTool(path) else { throw AdministratorRequired() }
+                        tool = path
+                    }
+                    authorization = try UpgradeAuthorization.configure(&env,args:args,validatedTool:tool)
+                } catch {
+                    continuation.resume(throwing:error)
+                    return
+                }
                 process.environment = env
                 process.standardInput = FileHandle.nullDevice
                 let stdout = Pipe(), stderr = Pipe()
@@ -72,6 +123,7 @@ struct BrewProcess: Executing {
                     out.drain(stdout.fileHandleForReading, cap: mutation ? 65536 : 8 * 1024 * 1024, tail: mutation)
                     process.waitUntilExit()
                     group.wait()
+                    try authorization?.finish()
                     if let error = out.error ?? err.error { throw error }
                     guard !out.exceeded else { throw SteinError(tr("Homebrew 輸出超過上限", "Homebrew output limit exceeded")) }
                     continuation.resume(returning: Output(code: process.terminationStatus, data: out.data,
@@ -87,6 +139,7 @@ public struct Scan: Sendable {
     public var updates: [Update] = []
     public var checked: Set<String> = []
     public var manual = Set<String>()
+    public var needsAuthorization = Set<String>()
     public var issues: [String] = []
     public init() {}
     mutating func merge(_ other: Scan) {
@@ -138,7 +191,8 @@ public struct Homebrew: Sendable {
         let results = try await boundedMap(batches, brew: true) { batch in try await self.checkBatch(batch) }
         for result in results { combined.merge(result) }
         let requirements = try await authorization(in:combined.updates)
-        combined.manual = requirements.manual
+        if process.canAuthorize { combined.needsAuthorization = requirements.manual }
+        else { combined.manual = requirements.manual }
         combined.issues += requirements.issues
         return combined
     }
@@ -201,13 +255,13 @@ public struct Homebrew: Sendable {
     }
     func preview(_ update: Update, installed: [Item]) async throws -> Plan {
         let current = installed.first { $0.id == update.id } ?? update.item
-        if try await needsTerminal(current) { throw AdministratorRequired() }
+        if !process.canAuthorize, try await needsTerminal(current) { throw AdministratorRequired() }
         let output = try await process.run(arguments(update.item, preview: true))
         guard output.code == 0 else { throw output.upgradeFailure }
         let plan = try Preview.parse(output.text + "\n" + output.errors, root: update, installed: installed)
         // Dependency previews share the outer bounded pool and consent boundary.
         for dep in plan.dependencies where dep.item.kind == .cask {
-            if try await needsTerminal(dep.item) { throw AdministratorRequired() }
+            if !process.canAuthorize, try await needsTerminal(dep.item) { throw AdministratorRequired() }
         }
         if update.item.kind == .cask {
             // A cask dry run may omit new dependencies and the formulae they affect.

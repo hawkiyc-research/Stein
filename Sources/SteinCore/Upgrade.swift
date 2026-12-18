@@ -336,8 +336,24 @@ struct DependencyGraph {
                 if plans.first?.root.id == target.id { plans.removeFirst() }
                 // A download failure after exit never marks the shared library as busy.
                 // Re-read receipts on the next iteration, including partial installs.
-                report(error,for:target)
-                if let after = try? await service.read() {
+                let afterAttempt = try? await service.read()
+                if error is AuthorizationCancelled {
+                    let current = afterAttempt?.first { $0.id == target.id }
+                    let missing = current == nil || !target.item.paths.filter { $0.hasSuffix(".app") }
+                        .allSatisfy { current?.paths.contains($0) == true && FileManager.default.fileExists(atPath:$0) }
+                    let note = missing
+                        ? tr("已取消授權，無法確認原安裝仍完整。請檢查安裝狀態。",
+                             "Authorization cancelled. The original installation could not be confirmed. Check the installation.")
+                        : tr("已取消授權。Homebrew 可能已變更舊版或相依套件，請檢查安裝狀態。",
+                             "Authorization cancelled. Homebrew may have changed the previous version or dependencies. Check the installation.")
+                    result.notices[target.id] = note
+                    set(target,.deferred)
+                    // Never implicitly retry the cancelled item through a later dependency.
+                    let linked = plans.filter { $0.ids.contains(target.id) }
+                    plans.removeAll { $0.ids.contains(target.id) }
+                    for other in linked { set(other.root,.deferred) }
+                } else { report(error,for:target) }
+                if let after = afterAttempt {
                     for dep in plan.dependencies where result.states[dep.id] == .working {
                         if let observed = after.first(where: { $0.id == dep.id }), observed.version != dep.item.version {
                             do { try await service.verify(dep, installed: after); set(dep, .verified) }
@@ -376,7 +392,9 @@ struct DependencyGraph {
             ui.progress(result)
             let warnings = await ui.reopen(requests)
             result.reopening = false
-            for request in requests { result.notices[request.item.id] = warnings[request.item.id] }
+            for (id,warning) in warnings {
+                result.notices[id] = [result.notices[id],warning].compactMap { $0 }.joined(separator:"\n")
+            }
             ui.progress(result)
         }
         return result

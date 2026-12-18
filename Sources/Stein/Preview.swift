@@ -22,6 +22,9 @@ import SteinCore
             do {
                 try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
                 guard model.selectable == Set(list.map(\.id)) else { throw SteinError("Manual update was selectable") }
+                model.manualIDs = []
+                model.authorizationIDs = [privileged.id]
+                guard model.selectable.contains(privileged.id) else { throw SteinError("Authorization disabled selection") }
                 // Check NSWindow delegate paths without registering, persisting or upgrading.
                 let executable = Bundle.main.executableURL!.resolvingSymlinksInPath().path
                 let probe = Item(token:"self",version:"0",paths:[executable])
@@ -55,8 +58,23 @@ import SteinCore
                             tr("共用套件 F","Shared library F")].enumerated().map { index, name in
                     Update(Item(token:"example-\(index)",name:name,version:"1.0"),"1.1")
                 }
+                let group = QuitApproval(owners:Set([Int32(1),2].map {
+                    AppInstance(pid:$0,started:now,path:"/Applications/abc.app",identifier:"abc",executable:"abc")
+                }))
+                let prompt = PromptWindow(title:tr("程式正在執行","App in use"),message:tr("要關閉 abc 嗎？","Quit abc?"),
+                    detail:model.quitMessage(list[0].item,approved:group),negative:tr("稍後提醒","Remind Me Later"),
+                    positive:tr("關閉 App","Quit App"),offset:0)
+                if let content = prompt.window.contentView {
+                    prompt.window.orderFrontRegardless()
+                    try await Task.sleep(for:.milliseconds(200))
+                    if let rep = content.bitmapImageRepForCachingDisplay(in:content.bounds) {
+                        content.cacheDisplay(in:content.bounds,to:rep)
+                        try rep.representation(using:.png,properties:[:])?.write(to:directory.appendingPathComponent("quit.png"))
+                    }
+                    prompt.window.orderOut(nil)
+                }
                 model.batch = .example([
-                    (demo[0],.failed("Homebrew (1) · curl: (28) Operation timed out")),
+                    (demo[0],.failed(ExitOutcome.remaining(["abc_helper_1.app (PID 2433)"],timedOut:true,mainExited:true).message)),
                     (privileged,.manual), (demo[1],.verified), (demo[2],.verified), (list[2],.verified)
                 ], parents:[demo[2].id:[demo[1].item.name]])
                 for screen in [Screen.home,.picker,.selection,.reminder,.current,.progress] {

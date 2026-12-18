@@ -15,7 +15,9 @@ private actor Store: UpgradeService {
     let touch: Bool
     let partial: Bool
     let manual: String?
-    init(timeout: String? = nil, touch: Bool = true, partial: Bool = false, manual: String? = nil) {
+    let cancelled: String?
+    init(timeout: String? = nil, touch: Bool = true, partial: Bool = false, manual: String? = nil, cancelled: String? = nil) {
+        self.cancelled = cancelled
         self.manual = manual
         self.timeout = timeout; self.touch = touch; self.partial = partial
     }
@@ -29,6 +31,10 @@ private actor Store: UpgradeService {
     }
     func apply(_ target: Update) throws {
         attempted.append(target.id)
+        if cancelled == target.id {
+            if partial { done.insert(f.id) }
+            throw AuthorizationCancelled()
+        }
         if timeout == target.id {
             if partial { done.insert(f.id) }
             throw SteinError("curl: (28) Homebrew operation timed out")
@@ -194,6 +200,25 @@ final class UpgradeTests: XCTestCase {
             XCTAssertEqual(r.failures,[batch[0]])
             XCTAssertTrue(ui.restored.isEmpty)
         }
+    }
+
+    @MainActor func testCancelAfterPartialDependencyUpgradeDefersOnlyTargetAndPreservesWarnings() async {
+        let ui = Operator()
+        ui.exitResult = .closed(signedApp)
+        ui.warnings[a.id] = "could not reopen"
+        let store = Store(partial:true,cancelled:a.id)
+        let outcome = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(outcome.ids(.deferred),[a.id])
+        XCTAssertEqual(outcome.ids(.verified),[b.id,e.id,f.id])
+        XCTAssertTrue(outcome.failures.isEmpty)
+        XCTAssertEqual(ui.restored.map(\.upgraded),[false])
+        XCTAssertTrue(outcome.notices[a.id]?.contains("could not reopen") == true)
+        XCTAssertTrue(outcome.notices[a.id]?.contains("Homebrew") == true)
+        var settings = Preferences()
+        settings.confirm(all,selection:monitor)
+        let now = Date()
+        outcome.saveDecisions(to:&settings,candidates:batch,now:now)
+        XCTAssertEqual(settings.deadlines,[a.id:now.addingTimeInterval(86400)])
     }
 
     @MainActor func testSudoOnlyPlanKeepsItsAppOpenAndDoesNotOfferAutomaticRetry() async {

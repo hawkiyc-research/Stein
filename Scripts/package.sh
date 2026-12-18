@@ -17,7 +17,7 @@ cp Packaging/Info.plist "$contents/"
 cp Packaging/app.stein.Stein.login.plist "$contents/Library/LaunchAgents/"
 cp Design/BrewBell-D.png "$contents/Resources/Mug.png"
 cp Design/Stein-update-selection.png "$contents/Resources/Selection.png"
-cp "$bin/Stein" "$bin/SteinLogin" "$contents/MacOS/"
+cp "$bin/Stein" "$bin/SteinLogin" "$bin/SteinAskPass" "$contents/MacOS/"
 # Bound independent image conversions. Large source data is decoded once per size.
 export STEIN_ICONSET="$PWD/.build/Stein.iconset"
 printf '%s\n' 16 32 128 256 512 | xargs -n 1 -P 2 /bin/bash -ec '
@@ -31,6 +31,7 @@ printf '%s\n' 16 32 128 256 512 | xargs -n 1 -P 2 /bin/bash -ec '
 /usr/bin/iconutil -c icns .build/Stein.iconset -o "$contents/Resources/Stein.icns"
 /usr/bin/plutil -lint "$contents/Info.plist" "$contents/Library/LaunchAgents/app.stein.Stein.login.plist"
 /usr/bin/codesign --force --sign "$identity" --identifier app.stein.Stein.login "$contents/MacOS/SteinLogin"
+/usr/bin/codesign --force --sign "$identity" --identifier app.stein.Stein.askpass "$contents/MacOS/SteinAskPass"
 /usr/bin/codesign --force --sign "$identity" "$app"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
 echo "$app"

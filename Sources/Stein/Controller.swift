@@ -24,6 +24,7 @@ enum Screen: Equatable {
     @Published var checked = Set<String>()
     @Published var available: [Update] = []
     @Published var manualIDs = Set<String>()
+    @Published var authorizationIDs = Set<String>()
     var selectable: Set<String> { Set(available.map(\.id)).subtracting(manualIDs) }
     @Published var batch = BatchResult()
     @Published var warning = ""
@@ -281,6 +282,7 @@ enum Screen: Equatable {
                 if sleeping { needsWake = true; return }
                 if !available.isEmpty {
                     manualIDs = scan.manual
+                    authorizationIDs = scan.needsAuthorization
                     checked = selectable
                     present(.selection)
                 } else if manual {
