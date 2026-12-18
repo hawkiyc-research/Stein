@@ -85,6 +85,7 @@ public enum ExitOutcome: Equatable {
 }
 
 @MainActor public protocol Interaction: AnyObject {
+    func installationConflicts(in items: [Item]) async throws -> [String:String]
     func running(in installed: [Item]) async throws -> Set<String>
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice]
@@ -145,8 +146,21 @@ struct DependencyGraph {
     private func report(_ error: Error, for target: Update) {
         set(target, error is AdministratorRequired ? .manual : .failed(error.localizedDescription))
     }
+    private func excludeDuplicates() async throws {
+        guard !plans.isEmpty else { return }
+        let changing = Set(plans.flatMap(\.ids))
+        let conflicts = try await ui.installationConflicts(in:installed.filter { changing.contains($0.id) })
+        guard !conflicts.isEmpty else { return }
+        let affected = plans.filter { !$0.ids.isDisjoint(with:conflicts.keys) }
+        plans.removeAll { !$0.ids.isDisjoint(with:conflicts.keys) }
+        for plan in affected {
+            let reasons = plan.changes.compactMap { conflicts[$0.id] }
+            set(plan.root,.failed(reasons.joined(separator:"\n")))
+        }
+    }
     private func refresh() async throws -> Set<String> {
         installed = try await service.read()
+        try await excludeDuplicates()
         return try await ui.running(in: installed)
     }
     // Resolve the transitive set repeatedly: removing one plan can leave an
@@ -209,6 +223,7 @@ struct DependencyGraph {
                 }
             }
         }
+        try await excludeDuplicates()
         protect(running, allowQuit: true)
         var asked = Set<String>()
         for dep in plans.flatMap(\.dependencies) where !monitored.contains(dep.id) && asked.insert(dep.id).inserted {
@@ -248,7 +263,7 @@ struct DependencyGraph {
             if case .keepSessions = answers[item.id] { result.notices[item.id] = AppSessions.caution }
             blocked.insert(item.id)
         }
-        protect(running, allowQuit: true)
+        protect(try await refresh(), allowQuit: true)
         // Recompute after every decision before asking another app to stop.
         for item in items where plans.contains(where: { $0.ids.contains(item.id) }) {
             guard let update = result.updates[item.id], case .quit(let approved) = answers[item.id] else { continue }

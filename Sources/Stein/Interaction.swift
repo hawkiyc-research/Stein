@@ -180,6 +180,17 @@ enum ProcessTable {
         if let id = app.bundleIdentifier, item.bundleIDs.contains(id) { return true }
         return false
     }
+    func installationConflicts(in items: [Item]) async throws -> [String:String] {
+        guard items.contains(where:{ $0.paths.contains { $0.hasSuffix(".app") } }) else { return [:] }
+        var running = [String:[URL]]()
+        for app in NSWorkspace.shared.runningApplications where !app.isTerminated {
+            if let id = app.bundleIdentifier, let url = app.bundleURL { running[id,default:[]].append(url) }
+        }
+        return try await Installations.conflicts(in:items,running:running) {
+            NSWorkspace.shared.urlsForApplications(withBundleIdentifier:$0)
+        }
+    }
+
     func running(in installed: [Item]) async throws -> Set<String> {
         let busy = try await Task.detached(priority:.utility) { Set(try ProcessTable.snapshot(installed).keys) }.value
         let apps = NSWorkspace.shared.runningApplications

@@ -55,6 +55,13 @@ private actor Store: UpgradeService {
     var warnings: [String:String] = [:]
     var multiple = Set<String>()
     var requiredAfterSkippingA: Set<String> = []
+    var conflicts = [String:String]()
+    var conflictAfter = 0
+    var checks = 0
+    func installationConflicts(in items: [Item]) async throws -> [String:String] {
+        checks += 1
+        return checks > conflictAfter ? conflicts : [:]
+    }
     func running(in installed: [Item]) async throws -> Set<String> { busy }
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool { asked += 1; return allowChanges }
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String : ExitChoice] {
@@ -171,6 +178,39 @@ final class UpgradeTests: XCTestCase {
         XCTAssertEqual(ui.quitCalls,0)
         let attempts = await store.attempted
         XCTAssertEqual(attempts,[e.id])
+    }
+
+    @MainActor func testDuplicateInstallBlocksEvenClosedAppAndShowsBothLocations() async {
+        let ui = Operator(), store = Store()
+        ui.busy = []
+        let detail = "/Applications/A.app\n/Users/example/Applications/A.app"
+        ui.conflicts[a.id] = detail
+        let result = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(result.states[a.id]?.failure,detail)
+        XCTAssertEqual(result.ids(.verified),[b.id,e.id,f.id])
+        let attempted = await store.attempted
+        XCTAssertEqual(attempted,[b.id,e.id])
+    }
+
+    @MainActor func testDuplicateDetectedAfterSelectionProtectsRunningConsumer() async {
+        let ui = Operator()
+        ui.conflictAfter = 2
+        ui.conflicts[a.id] = "two copies"
+        let result = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(result.states[a.id],.failed("two copies"))
+        XCTAssertEqual(ui.quitCalls,0)
+        XCTAssertEqual(result.states[b.id],.deferred)
+        XCTAssertEqual(result.states[f.id],.protected)
+        XCTAssertEqual(result.ids(.verified),[e.id])
+    }
+
+    @MainActor func testDuplicateDependencyStopsItsConsumersOnly() async {
+        let ui = Operator()
+        ui.conflicts[f.id] = "duplicate dependency"
+        let result = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(result.failures.map(\.id),[a.id,b.id])
+        XCTAssertEqual(ui.quitCalls,0)
+        XCTAssertEqual(result.ids(.verified),[e.id])
     }
 
     @MainActor func testRunningUncheckedAStopsBAndFButNotE() async {
