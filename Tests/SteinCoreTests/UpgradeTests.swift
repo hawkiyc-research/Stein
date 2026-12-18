@@ -17,6 +17,7 @@ private actor Store: UpgradeService {
     init(timeout: String? = nil, touch: Bool = true, partial: Bool = false) {
         self.timeout = timeout; self.touch = touch; self.partial = partial
     }
+    func markInstalled(_ ids: Set<String>) { done.formUnion(ids) }
     func read() -> [Item] {
         all.map { done.contains($0.id) ? Item(token:$0.token,version:"2",dependencies:$0.dependencies) : $0 }
     }
@@ -131,6 +132,30 @@ final class UpgradeTests: XCTestCase {
         retry.record(batch[0],.verified)
         retry.saveDecisions(to:&settings,candidates:batch,previous:r,now:now.addingTimeInterval(1728))
         XCTAssertEqual(settings.deadlines,[b.id:now.addingTimeInterval(86400)])
+    }
+    @MainActor func testRetryRevalidatesInstalledTargetsWithoutASecondUpgrade() async {
+        let ui = Operator(), store = Store()
+        ui.busy.removeAll()
+        var prior = BatchResult()
+        prior.authorizedRoots = [a.id]
+        prior.record(batch[0], .failed("verification interrupted"))
+        prior.record(Update(f,"2"), .failed("verification interrupted"))
+        await store.markInstalled([a.id,f.id])
+        let r = await Upgrade(service:store,ui:ui,prior:prior).run(prior.failures,monitored:[a.id])
+        let calls = await store.attempted
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(r.ids(.verified),[a.id,f.id])
+    }
+    @MainActor func testRetryNeverPromotesADependencyToAStandaloneTarget() async {
+        let ui = Operator(), store = Store()
+        ui.busy.removeAll()
+        var prior = BatchResult()
+        prior.authorizedRoots = [a.id]
+        prior.record(Update(f,"2"), .failed("verification interrupted"))
+        let r = await Upgrade(service:store,ui:ui,prior:prior).run(prior.failures,monitored:[a.id,f.id])
+        let calls = await store.attempted
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(r.failures.map(\.id),[f.id])
     }
     @MainActor func testNoFChangeAllowsB() async {
         let ui = Operator()

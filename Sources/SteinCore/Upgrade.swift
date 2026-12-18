@@ -22,6 +22,7 @@ public struct BatchResult {
     public internal(set) var updates: [String: Update] = [:]
     public internal(set) var parents: [String: Set<String>] = [:]
     public internal(set) var order: [String] = []
+    var authorizedRoots = Set<String>()
     public init() {}
     public func ids(_ status: UpdateStatus) -> Set<String> {
         Set(states.compactMap { $0.value == status ? $0.key : nil })
@@ -105,8 +106,8 @@ struct DependencyGraph {
     public init(brew: Homebrew, ui: Interaction, prior: BatchResult = BatchResult()) {
         service = brew; self.ui = ui; result = prior
     }
-    init(service: UpgradeService, ui: Interaction) {
-        self.service = service; self.ui = ui; result = BatchResult()
+    init(service: UpgradeService, ui: Interaction, prior: BatchResult = BatchResult()) {
+        self.service = service; self.ui = ui; result = prior
     }
     private func set(_ update: Update, _ status: UpdateStatus) {
         result.record(update,status)
@@ -142,9 +143,18 @@ struct DependencyGraph {
         let running = try await refresh()
         let items = installed
         let service = self.service
-        let prepared = try await boundedMap(selected, brew: true) { target -> Result<Plan,Error> in
+        let roots = result.authorizedRoots
+        let prepared = try await boundedMap(selected, brew: true) { target -> Result<Plan?,Error> in
             do {
-                guard items.contains(where: { $0.id == target.id && $0.version == target.item.version }) else {
+                // A retry can verify partial installs, but cannot promote a dependency
+                // to an independent upgrade the user never selected.
+                let receipt = items.first(where: { $0.id == target.id })
+                if !roots.contains(target.id) ||
+                    (receipt?.version != target.item.version && receipt?.version == target.target) {
+                    try await service.verify(target, installed: items)
+                    return .success(nil)
+                }
+                guard receipt?.version == target.item.version else {
                     throw SteinError(tr("安裝版本已變更，請重新檢查。", "Installation changed. Check again."))
                 }
                 return .success(try await service.preview(target, installed: items))
@@ -153,7 +163,8 @@ struct DependencyGraph {
         for (target, preview) in zip(selected, prepared) {
             switch preview {
             case .failure(let error): set(target, .failed(error.localizedDescription))
-            case .success(let plan):
+            case .success(nil): set(target, .verified)
+            case .success(.some(let plan)):
                 plans.append(plan)
                 for dep in plan.dependencies {
                     result.parents[dep.id, default: []].insert(target.item.name)
@@ -273,6 +284,7 @@ struct DependencyGraph {
     public func run(_ selected: [Update], monitored: Set<String>) async -> BatchResult {
         guard !selected.isEmpty else { return result }
         self.monitored = monitored
+        if result.order.isEmpty { result.authorizedRoots = Set(selected.map(\.id)).intersection(monitored) }
         do {
             try await prepare(selected)
             if !plans.isEmpty { try await stopConsumers() }
