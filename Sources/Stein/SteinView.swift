@@ -26,9 +26,11 @@ struct SteinView: View {
                                 "\(model.checked.count) of \(model.installed.count) selected")
         case .selection: return tr("已選取 \(model.checked.count) 個項目","\(model.checked.count) selected")
         case .progress:
+            if model.batch.reopening { return tr("正在驗證並重開 App","Verifying and reopening apps") }
             if model.updating { return tr("正在處理更新","Working on your updates") }
             let n = model.batch.failures.count
             if n > 0 { return tr("\(n) 個項目更新失敗","Failed updates · \(n)") }
+            if !model.batch.notices.isEmpty { return tr("處理完畢，請查看項目提示","Finished · Review the notices below") }
             return tr("本次更新已完成","Updates complete")
         default: return ""
         }
@@ -217,6 +219,10 @@ struct SteinView: View {
                             }.padding(.horizontal,20).padding(.vertical,7)
                             if let error = status.failure {
                                 Text(error).foregroundStyle(Color.rust).textSelection(.enabled)
+                                    .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,21).padding(.bottom,8)
+                            }
+                            if let note = model.batch.notices[key] {
+                                Text(note).foregroundStyle(Color.bronze).textSelection(.enabled)
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,21).padding(.bottom,8)
                             }
                             separator.opacity(0.55)

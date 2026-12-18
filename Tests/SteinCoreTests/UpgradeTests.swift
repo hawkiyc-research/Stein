@@ -45,24 +45,115 @@ private actor Store: UpgradeService {
     var prompts = 0
     var exitResult = ExitOutcome.stopped
     var quitCalls = 0
+    var extraResults: [String:ExitOutcome] = [:]
+    var restored: [ReopenRequest] = []
+    var latest = BatchResult()
+    var atRestore: BatchResult?
+    var warnings: [String:String] = [:]
+    var multiple = Set<String>()
     var requiredAfterSkippingA: Set<String> = []
     func running(in installed: [Item]) async throws -> Set<String> { busy }
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool { asked += 1; return allowChanges }
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String : ExitChoice] {
         prompts += 1
         requiredAfterSkippingA = needed([a.id])
-        return Dictionary(uniqueKeysWithValues: items.map { ($0.id,later ? .later : .quit) })
+        return Dictionary(uniqueKeysWithValues: items.map {
+            ($0.id, multiple.contains($0.id) ? .keepSessions : (later ? .later : .quit(nil)))
+        })
     }
-    func quit(_ item: Item) async -> ExitOutcome {
+    func quit(_ item: Item, approved: AppInstance?) async -> ExitOutcome {
         quitCalls += 1
-        if exitResult == .stopped { busy.remove(item.id) }
-        return exitResult
+        let outcome = extraResults[item.id] ?? exitResult
+        switch outcome {
+        case .stopped, .closed: busy.remove(item.id)
+        default: break
+        }
+        return outcome
     }
-    func progress(_ state: BatchResult) {}
+    func reopen(_ requests: [ReopenRequest]) async -> [String:String] {
+        restored += requests
+        atRestore = latest
+        return warnings
+    }
+    func progress(_ state: BatchResult) { latest = state }
 }
 
 final class UpgradeTests: XCTestCase {
     private let batch = [a,b,e].map { Update($0,"2") }
+
+    private var signedApp: ClosedApp {
+        ClosedApp(path:"/Applications/A.app",identifier:"example.a",executable:"/Applications/A.app/Contents/MacOS/A",
+                  build:"1",version:"1",team:"EXAMPLE",hash:Data([1]),signingID:"example.a")
+    }
+
+    @MainActor func testReopenAfterAllWritesOnlyForOurConfirmedExits() async {
+        let ui = Operator()
+        ui.busy = [a.id,b.id]
+        ui.extraResults[a.id] = .closed(signedApp)
+        let outcome = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(ui.restored.first?.upgraded,true)
+        XCTAssertEqual(ui.atRestore?.ids(.verified),[a.id,b.id,e.id,f.id])
+        XCTAssertEqual(ui.atRestore?.reopening,true)
+        XCTAssertFalse(outcome.reopening)
+    }
+
+    @MainActor func testFailedDownloadRestoresOnlyOriginalAfterBandFAndNeverReplaysOnRetry() async {
+        let ui = Operator()
+        ui.exitResult = .closed(signedApp)
+        let store = Store(timeout:a.id)
+        let result = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(ui.restored.first?.upgraded,false)
+        XCTAssertEqual(ui.atRestore?.ids(.verified),[b.id,e.id,f.id])
+        _ = await Upgrade(service:store,ui:ui,prior:result).run(result.failures,monitored:monitor)
+        XCTAssertEqual(ui.restored.count,1)
+    }
+
+    @MainActor func testAnotherSessionAfterApprovalDefersAndRestoresAlreadyClosedConsumer() async {
+        let ui = Operator()
+        ui.busy = [a.id,b.id]
+        ui.extraResults = [a.id:.closed(signedApp),b.id:.keepSessions]
+        let result = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(result.ids(.verified),[e.id])
+        XCTAssertEqual(result.ids(.deferred),[a.id,b.id])
+        XCTAssertEqual(result.states[f.id],.protected)
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(ui.restored.first?.upgraded,false)
+        XCTAssertNotNil(result.notices[b.id])
+    }
+
+    @MainActor func testNoQuitForMultipleInstancesProtectsSharedDependencies() async {
+        let ui = Operator()
+        ui.multiple = [a.id]
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.quitCalls,0)
+        XCTAssertEqual(r.ids(.deferred),[a.id,b.id])
+        XCTAssertEqual(r.states[f.id],.protected)
+        XCTAssertEqual(r.ids(.verified),[e.id])
+        XCTAssertTrue(ui.restored.isEmpty)
+        XCTAssertNotNil(r.notices[a.id])
+    }
+
+    @MainActor func testRelaunchWarningDoesNotRepeatSuccessfulUpdate() async {
+        let ui = Operator()
+        ui.exitResult = .closed(signedApp)
+        ui.warnings[a.id] = "not verified"
+        let result = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(result.notices[a.id],"not verified")
+        XCTAssertTrue(result.failures.isEmpty)
+        XCTAssertEqual(result.states[a.id],.verified)
+    }
+
+    @MainActor func testFailedQuitNeverLaunches() async {
+        for action in [ExitOutcome.timedOut,.refused,.blocked("helper")] {
+            let ui = Operator()
+            ui.exitResult = action
+            let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+            XCTAssertEqual(r.failures,[batch[0]])
+            XCTAssertTrue(ui.restored.isEmpty)
+        }
+    }
 
     @MainActor func testRunningUncheckedAStopsBAndFButNotE() async {
         let ui = Operator(), store = Store()

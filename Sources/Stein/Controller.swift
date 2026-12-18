@@ -326,7 +326,7 @@ enum Screen: Equatable {
                 var edited = preferences
                 outcome.saveDecisions(to: &edited, candidates: candidates, previous: previous)
                 guard save(edited) else { return }
-                if outcome.failures.isEmpty, outcome.ids(.verified).isEmpty { hide() }
+                if outcome.failures.isEmpty, outcome.ids(.verified).isEmpty, outcome.notices.isEmpty { hide() }
             } catch { updating = false; showError(error) }
         }
     }

@@ -22,6 +22,8 @@ public struct BatchResult {
     public internal(set) var updates: [String: Update] = [:]
     public internal(set) var parents: [String: Set<String>] = [:]
     public internal(set) var order: [String] = []
+    public internal(set) var notices: [String:String] = [:]
+    public internal(set) var reopening = false
     var authorizedRoots = Set<String>()
     public init() {}
     public func ids(_ status: UpdateStatus) -> Set<String> {
@@ -54,9 +56,11 @@ public struct BatchResult {
     #endif
 }
 
-public enum ExitChoice { case later, quit }
+public enum ExitChoice {
+    case later, quit(AppInstance?), keepSessions
+}
 public enum ExitOutcome: Equatable {
-    case stopped, timedOut, refused, blocked(String)
+    case stopped, closed(ClosedApp), keepSessions, timedOut, refused, blocked(String)
 
     public static func remaining(_ names: Set<String>, timedOut: Bool) -> ExitOutcome {
         guard !names.isEmpty else { return timedOut ? .timedOut : .refused }
@@ -72,7 +76,8 @@ public enum ExitOutcome: Equatable {
                                   "Exit was not confirmed in 60 seconds. Check background processes or pending work.")
         case .blocked(let reason): return reason
         case .refused: return tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
-        case .stopped: return ""
+        case .keepSessions: return AppSessions.caution
+        case .stopped, .closed: return ""
         }
     }
 }
@@ -81,7 +86,8 @@ public enum ExitOutcome: Equatable {
     func running(in installed: [Item]) async throws -> Set<String>
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice]
-    func quit(_ item: Item) async -> ExitOutcome
+    func quit(_ item: Item, approved: AppInstance?) async -> ExitOutcome
+    func reopen(_ requests: [ReopenRequest]) async -> [String:String]
     func progress(_ state: BatchResult)
 }
 
@@ -122,6 +128,7 @@ struct DependencyGraph {
     private var blocked = Set<String>()
     private var timedOut = Set<String>()
     private var monitored = Set<String>()
+    private var closed: [(Item,ClosedApp)] = []
 
     public init(brew: Homebrew, ui: Interaction, prior: BatchResult = BatchResult()) {
         service = brew; self.ui = ui; result = prior
@@ -159,7 +166,10 @@ struct DependencyGraph {
         }
     }
     private func prepare(_ selected: [Update]) async throws {
-        for target in selected { set(target,.preparing) }
+        for target in selected {
+            result.notices[target.id] = nil
+            set(target,.preparing)
+        }
         let running = try await refresh()
         let items = installed
         let service = self.service
@@ -226,15 +236,26 @@ struct DependencyGraph {
         let answers = await ui.choices(for: items) { declined in
             self.requiredForQuit(running, declined: declined)
         }
-        for item in items where answers[item.id] != .quit { blocked.insert(item.id) }
+        for item in items {
+            if case .quit = answers[item.id] { continue }
+            if case .keepSessions = answers[item.id] { result.notices[item.id] = AppSessions.caution }
+            blocked.insert(item.id)
+        }
         protect(running, allowQuit: true)
         // Recompute after every decision before asking another app to stop.
         for item in items where plans.contains(where: { $0.ids.contains(item.id) }) {
-            guard let update = result.updates[item.id], answers[item.id] == .quit else { continue }
+            guard let update = result.updates[item.id], case .quit(let approved) = answers[item.id] else { continue }
             set(update, .waiting)
-            let action = await ui.quit(item)
+            let action = await ui.quit(item, approved:approved)
             switch action {
             case .stopped: set(update, .preparing)
+            case .closed(let app):
+                closed.append((item,app))
+                set(update, .preparing)
+            case .keepSessions:
+                blocked.insert(item.id)
+                result.notices[item.id] = action.message
+                protect(try await refresh(), allowQuit:true)
             case .timedOut, .refused, .blocked:
                 blocked.insert(item.id)
                 timedOut.insert(item.id)
@@ -316,6 +337,19 @@ struct DependencyGraph {
             if let item = result.updates[id], [.preparing,.waiting,.working].contains(result.states[id]) {
                 set(item, .protected)
             }
+        }
+        // Only this attempt owns these exits. Never carry a launch request into a retry.
+        if !closed.isEmpty {
+            let requests = closed.map { item, app in
+                ReopenRequest(item:item, original:app, upgraded:result.states[item.id] == .verified)
+            }
+            closed.removeAll()
+            result.reopening = true
+            ui.progress(result)
+            let warnings = await ui.reopen(requests)
+            result.reopening = false
+            for request in requests { result.notices[request.item.id] = warnings[request.item.id] }
+            ui.progress(result)
         }
         return result
     }
