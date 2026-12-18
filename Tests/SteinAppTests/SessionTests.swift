@@ -86,7 +86,18 @@ final class SessionTests: XCTestCase {
             let unrelated = Item(kind:.cask,token:"abc",version:"1",paths:[root.path],bundleIDs:[id])
             let allowed = try await ClosedApp.verifiedHelpers(approval.helpers,item:unrelated)
             XCTAssertEqual(allowed.map(\.pid),[child.processIdentifier])
-            let result = await ui.quit(item,approved:approval,timeout:.seconds(4))
+            let result: ExitOutcome
+            if refuse && ProcessInfo.processInfo.environment["STEIN_TEST_QUIT_DEADLINE"] == "1" {
+                // Run the production path on demand. The fixture must outlive the entire deadline.
+                let start = ContinuousClock.now
+                result = await ui.quit(item,approved:approval)
+                let elapsed = start.duration(to:.now)
+                XCTAssertGreaterThanOrEqual(elapsed,.seconds(90))
+                XCTAssertLessThan(elapsed,.seconds(100))
+                print("Helper refusal, shared app deadline elapsed \(elapsed)")
+            } else {
+                result = await ui.quit(item,approved:approval,timeout:.seconds(4))
+            }
             XCTAssertTrue(main.isTerminated)
             XCTAssertTrue(child.isTerminated)
             if refuse {
@@ -198,7 +209,9 @@ final class SessionTests: XCTestCase {
         let after = await controller.approvals(for:[item])
         let group = try XCTUnwrap(after[item.id])
         XCTAssertEqual(group.owners.count,2)
-        XCTAssertTrue(controller.quitMessage(item,approved:group).contains("2"))
+        let message = controller.quitMessage(item,approved:group)
+        XCTAssertTrue(message.contains("2"))
+        XCTAssertTrue(message.contains(tr("90 秒","90 seconds")))
         XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])
         let action = await controller.quit(item,approved:group)
         guard case .closed(let closed) = action else { return XCTFail("Unconfirmed quit: \(action)") }

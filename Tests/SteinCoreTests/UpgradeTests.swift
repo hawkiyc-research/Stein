@@ -292,6 +292,7 @@ final class UpgradeTests: XCTestCase {
         let ui = Operator(), store = Store()
         ui.exitResult = .timedOut
         let r = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertTrue(r.states[a.id]?.failure?.contains(tr("90 秒","90 seconds")) == true)
         XCTAssertEqual(r.failures,[batch[0]])
         XCTAssertEqual(r.states[b.id],.deferred)
         XCTAssertEqual(r.states[f.id],.protected)

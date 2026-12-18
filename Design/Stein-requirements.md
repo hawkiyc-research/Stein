@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.3.0**
+**2026-12-18 · 0.3.1**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -98,17 +98,17 @@
 
 #### 關閉逾時與未儲存文件
 
-- 每個獲准關閉的程式各自計時。從發出正常退出要求起算，使用者尚未按「關閉 App」時不計時。上限為 **60 秒**。
+- 每個獲准關閉的 App 各自計時。從 Stein 開始處理該 App 的關閉要求起，所有主實例及輔助程式共用 **90 秒**。等待使用者按「關閉 App」的時間不計入。
 - 等待期間顯示剩餘工作類型與時間上限。到期仍未確認退出時，停止等待並將該目標標為關閉逾時。列出可查到的剩餘程序名稱，保留程式與對話框，禁止強制結束或自動回應，不開始該目標的升級。
 - 若 A 逾時，仍須保護 F。需要變更 F 的 B 延後 24 小時，A 留在失敗清單。A 之後才退出也不會自動續跑已失敗的升級。選擇「重試失敗項目」時重新查核，不自動重跑 B 或已成功的項目。
-- 若 A 已正常退出，接著才因下載或安裝失敗而停止，顯示 Homebrew 對 A 回報的錯誤。Homebrew 自行決定網路逾時和重試，60 秒僅適用於關閉程式。重新核對執行狀態、安裝紀錄及相依計畫。若沒有其他阻擋，B 可繼續升級 F。若 F 已完成升級則驗證結果，避免重複安裝。
+- 若 A 已正常退出，接著才因下載或安裝失敗而停止，顯示 Homebrew 對 A 回報的錯誤。Homebrew 自行決定網路逾時和重試，90 秒僅適用於關閉程式。重新核對執行狀態、安裝紀錄及相依計畫。若沒有其他阻擋，B 可繼續升級 F。若 F 已完成升級則驗證結果，避免重複安裝。
 
 #### 多個工作階段與重開
 
 - 單一 App 實例有多個視窗、專案或連線時，關閉前提醒使用者保存工作。由 App 自行還原工作階段。禁止重播命令、啟動參數與連線資訊。
 - 同一份 App 的所有主實例合併成一次確認，顯示實例與輔助程式數，逐一要求正常退出。比對 PID、啟動時間、實際路徑和識別碼。出現新主實例時，停止後續關閉要求，延後相關升級 24 小時並保護共用相依套件。已送出的要求無法撤回。
 - 先等主程式結束子程序，再核對輔助程式的路徑、簽章與歸屬。名稱只用於辨認候選。若主程式已退出但子程序未結束，列出其名稱和 PID。內嵌輔助程式不單獨重開。每份主程式整批結束後最多重開一次。
-- Docker Desktop 在使用者同意後，以經簽章驗證的內建停止工具正常退出。提醒本機容器可能中斷，命令與退出查核共用 60 秒，不強制停止。
+- Docker Desktop 在使用者同意後，以經簽章驗證的內建停止工具正常退出。提醒本機容器可能中斷，命令與退出查核共用 90 秒，不強制停止。
 - 本批所有更新處理完畢後，僅重開 Stein 要求且確認已退出的 App。成功升級須核對已驗證的安裝、路徑、識別碼與簽章身分。失敗與延後時只允許完整、未改變的原版。已在執行的 App 不再啟動。重開警告與更新失敗分開記錄，禁止因重開失敗重裝成功項目。
 
 #### 各視窗何時退回背景並隱藏 Dock 圖示
@@ -203,7 +203,7 @@
 3. 在隔離環境驗證相依升級授權與拒絕後的提醒、共用相依的兩種延後情境、間接相依、正常退出、存檔逾時、遲到的退出通知、背景服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
-**時間設定**為清醒期間每 6 小時例行檢查一次，正常退出要求送出後每個程式最多等待 60 秒。
+**時間設定**為清醒期間每 6 小時例行檢查一次，每個 App 的正常關閉流程最多等待 90 秒。
 
 ---
 
@@ -301,17 +301,17 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 
 #### Quit timeouts and unsaved documents
 
-- Track a separate deadline for each approved quit request. Start it when sending the normal quit request. Time spent awaiting the user's decision to click Quit App does not count. Each app has a **60-second** deadline.
+- Each approved app has one **90-second** deadline shared by all its main instances and helpers. The clock starts when Stein begins handling the quit request. Time spent waiting for approval is excluded.
 - Show the wait and the deadline. If exit remains unconfirmed at the deadline, stop waiting and mark the target as timed out. Name remaining processes where possible. Leave the app and dialogs under user control. Never force quit, answer a dialog or start that upgrade.
 - If A times out, keep F protected. Defer B for 24 hours if it requires changing F. Keep A in the failed list. A late exit cannot resume the failed upgrade automatically. Retry Failed Items rechecks the plan without automatically retrying B or successful items.
-- If A has quit and its download or installation subsequently fails, display Homebrew’s error for A. Homebrew controls network timeouts and retries. The 60-second limit applies only to quitting. Recheck processes, receipts and the plan. If safe, continue with B and F. If F already changed, verify it before proceeding.
+- If A has quit and its download or installation subsequently fails, display Homebrew’s error for A. Homebrew controls network timeouts and retries. The 90-second limit applies only to quitting. Recheck processes, receipts and the plan. If safe, continue with B and F. If F already changed, verify it before proceeding.
 
 #### Multiple sessions and relaunch
 
 - Warn before quitting a single instance with multiple windows, projects or connections. The app handles restoration. Never replay commands, original arguments or connection details.
 - Group the main instances of one installation in one prompt. Count instances and helpers. Request normal exits individually. Compare PID, start time, path and identity. A new main instance stops further quit requests, defers affected upgrades for 24 hours and protects shared dependencies. Requests already sent cannot be withdrawn.
 - Let the main app stop its children first. Verify helper paths, signatures and ownership before requesting a normal quit. Use names only for discovery. Report remaining names and PIDs separately when the main app has exited. Reopen each main app at most once after the batch, never individual helpers.
-- With approval, stop Docker Desktop using its verified bundled tool. Warn about local container interruption. The command and exit verification share one 60-second deadline without force.
+- With approval, stop Docker Desktop using its verified bundled tool. Warn about local container interruption. The command and exit verification share one 90-second deadline without force.
 - When the batch ends, only reopen apps Stein requested and confirmed had exited. For upgraded apps, verify the installation, path, identity and signing continuity. After failure or deferral, require an intact unchanged original. Avoid duplicate launches. Separate launch warnings from upgrade failures so completed installations are never repeated for a launch warning.
 
 #### When each window returns Stein to the background and hides the Dock icon
@@ -406,4 +406,4 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 3. In isolation, verify dependency consent and post-refusal reminders, both shared dependency deferrals, transitive dependencies, graceful exit, a timeout at a save prompt, late exit notifications, background services, partial failures, retries and post-upgrade checks.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
-**Timing** is six hours between routine checks while awake and a 60-second deadline per app from the moment a normal quit request is sent.
+**Timing** is six hours between routine checks while awake and one 90-second deadline per app for normal shutdown.

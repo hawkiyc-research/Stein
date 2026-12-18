@@ -259,6 +259,6 @@ final class HomebrewTests: XCTestCase {
         XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),due.addingTimeInterval(21600))
         schedule.completed(at:due,failed:false)
         XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),due)
-        XCTAssertEqual(Policy.quitTimeout,60)
+        XCTAssertEqual(Policy.quitTimeout,90)
     }
 }

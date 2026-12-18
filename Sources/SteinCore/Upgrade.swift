@@ -79,8 +79,8 @@ public enum ExitOutcome: Equatable {
 
     public var message: String {
         switch self {
-        case .timedOut: return tr("60 秒內未能確認程式已退出，請檢查背景程序或未完成的操作。",
-                                  "Exit was not confirmed in 60 seconds. Check background processes or pending work.")
+        case .timedOut: return tr("\(Policy.quitTimeoutText) 秒內未能確認程式已退出，請檢查背景程序或未完成的操作。",
+                                  "Exit was not confirmed in \(Policy.quitTimeoutText) seconds. Check background processes or pending work.")
         case .blocked(let reason), .residual(_,let reason): return reason
         case .refused: return tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
         case .keepSessions: return AppSessions.caution

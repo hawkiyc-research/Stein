@@ -9,7 +9,7 @@ public enum DesktopStop {
             || (item.tap == "homebrew/cask" && item.token == "docker-desktop"))
     }
 
-    public static let arguments = ["desktop","stop","--timeout",String(Int(Policy.quitTimeout))]
+    public static let arguments = ["desktop","stop","--timeout",Policy.quitTimeoutText]
 
     // Use only the signed plugin inside the Homebrew-managed application.
     // Never search PATH, read user plugin overrides, or use a forced stop.

@@ -258,7 +258,7 @@ struct SteinView: View {
                 }
             }
             if model.batch.states.values.contains(.waiting) {
-                alert(tr("正在等待 App 與背景程序退出，最多 60 秒。","Waiting up to 60 seconds for apps and background processes to exit."))
+                alert(tr("正在等待 App 與背景程序退出，最多 \(Policy.quitTimeoutText) 秒。","Waiting up to \(Policy.quitTimeoutText) seconds for apps and background processes to exit."))
             } else if !model.updating && !model.batch.failures.isEmpty {
                 alert(model.batch.ids(.manual).isEmpty
                       ? tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items.")

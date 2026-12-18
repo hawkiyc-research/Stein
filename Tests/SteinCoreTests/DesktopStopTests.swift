@@ -8,7 +8,7 @@ final class DesktopStopTests: XCTestCase {
         XCTAssertFalse(DesktopStop.handles(Item(token:"docker",version:"1")))
         XCTAssertFalse(DesktopStop.handles(Item(kind:.cask,token:"other",version:"1")))
         XCTAssertNil(DesktopStop.executable(in:URL(fileURLWithPath:"/System/Applications/Calendar.app")))
-        XCTAssertEqual(DesktopStop.arguments,["desktop","stop","--timeout","60"])
+        XCTAssertEqual(DesktopStop.arguments,["desktop","stop","--timeout","90"])
         let root = URL(fileURLWithPath:"/Applications/Docker.app")
         if ProcessInfo.processInfo.environment["STEIN_TEST_LOCAL_DOCKER"] == "1" {
             let binary = try XCTUnwrap(DesktopStop.executable(in:root))

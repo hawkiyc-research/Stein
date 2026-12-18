@@ -23,6 +23,6 @@ app.setActivationPolicy(.accessory)
 let windows = (0..<2).map { _ in
     NSWindow(contentRect:NSRect(x:0,y:0,width:160,height:90),styleMask:.titled,backing:.buffered,defer:false)
 }
-// Leave no running fixture behind if the test host stops unexpectedly.
-Timer.scheduledTimer(withTimeInterval:90,repeats:false) { _ in NSApp.terminate(nil) }
+// Keep the emergency cleanup outside the 90-second production quit window.
+Timer.scheduledTimer(withTimeInterval:120,repeats:false) { _ in NSApp.terminate(nil) }
 withExtendedLifetime(windows) { app.run() }

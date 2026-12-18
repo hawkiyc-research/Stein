@@ -25,17 +25,17 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 | 狀況 | Stein 的處理 |
 | --- | --- |
 | A 還在使用共用套件 F，使用者略過 A 或選擇稍後提醒 | 保護 F。需要變更 F 的 B 延後 24 小時，無關項目繼續。 |
-| A 在正常退出要求送出 60 秒後仍未結束 | 將 A 列為失敗，繼續保護 F。使用者自行處理儲存提示，Stein 不強制結束程式。 |
+| A 的關閉流程開始 90 秒後仍未結束 | 將 A 列為失敗，繼續保護 F。使用者自行處理儲存提示，Stein 不強制結束程式。 |
 | A 已退出，Homebrew 下載 A 逾時 | 顯示 A 的錯誤，重新檢查安裝紀錄。若安全，繼續更新 B 和 F。網路逾時與重試由 Homebrew 控制。 |
 | 仍有失敗項目 | 「確定」停用。可重試失敗項目，或按「稍後處理」延後 24 小時。 |
 
 ### 關閉與重開 App
 
 - 更新前，請先儲存所有視窗的工作，確認資料庫連線、遠端工作及容器可以中斷。單一 App 的多個視窗可能一起關閉。Stein 不擷取文件內容、視窗標題、登入資訊或啟動參數。分頁、專案、連線與尚未儲存的內容能否復原，取決於 App 和 [macOS 的視窗設定](https://support.apple.com/zh-tw/102318)。
-- 確認視窗會顯示主實例和輔助程式的數量。同一份 App 的多個主實例共用一次確認和 60 秒期限。若偵測到新主實例，Stein 會停止發出後續退出要求，延後受影響的更新 24 小時。已送出的要求仍由目標 App 處理。
+- 確認視窗會顯示主實例和輔助程式的數量。同一份 App 的多個主實例共用一次確認和 90 秒期限。若偵測到新主實例，Stein 會停止發出後續退出要求，延後受影響的更新 24 小時。已送出的要求仍由目標 App 處理。
 - Stein 先等待主程式帶走子程序，再請已確認歸屬的輔助程式正常退出。辨識時會比對安裝位置、簽章和程序身分。若主程式已退出，仍有程序尚未結束，錯誤會列出剩餘程序的名稱和 PID。可用「活動監視器」查找。Stein 不會強制結束工作。
 - 若在 Homebrew 管理路徑、執行中程式及 macOS 已登錄的 App 中發現相同 Bundle ID 的不同安裝，Stein 會列出路徑並停止該項更新。已失效的登錄和指向同一份 App 的符號連結不算重複。未登錄且未執行的副本可能無法偵測。
-- 取得同意後，Stein 透過 [Docker Desktop 的停止指令](https://docs.docker.com/reference/cli/docker/desktop/stop/)要求正常退出，並在同一個 60 秒期限內核對程序。若仍在執行，先確認容器工作可以中斷，再從 Docker Desktop 正常退出。重開 Desktop 後，容器是否重新執行取決於其[重新啟動原則](https://docs.docker.com/engine/containers/start-containers-automatically/)。
+- 取得同意後，Stein 透過 [Docker Desktop 的停止指令](https://docs.docker.com/reference/cli/docker/desktop/stop/)要求正常退出，並在同一個 90 秒期限內核對程序。若仍在執行，先確認容器工作可以中斷，再從 Docker Desktop 正常退出。重開 Desktop 後，容器是否重新執行取決於其[重新啟動原則](https://docs.docker.com/engine/containers/start-containers-automatically/)。
 - 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App，每份最多一次。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。更新成功時核對路徑、身分、簽章與開發者。失敗或延後時，還要確認原版本和簽章雜湊相同。無法驗證時顯示原因。重開失敗不會重新安裝已更新的項目。
 
 ### 需要 sudo 權限的項目
@@ -78,6 +78,8 @@ STEIN_LOCAL_CHECK=1 swift test
 
 在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證多實例、內嵌與同目錄的輔助程式、拒絕退出、途中新增實例和單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章、停止工具與執行中實例的分組，不會啟停 Docker。
 
+若要實測 90 秒關閉期限，可執行 `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests`。測試會讓一個輔助程式拒絕退出，確認主程式關閉後，Stein 仍等到期限才回報逾時。一般測試使用較短的模擬期限。
+
 請參閱[產品需求與驗收規格](Design/Stein-requirements.md)及[介面設計](Design/Stein-interface.md)。
 
 ---
@@ -107,17 +109,17 @@ Stein uses the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources w
 | Situation | Behavior |
 | --- | --- |
 | A is using F and the user skips or defers A | Protect F, defer B for 24 hours if it must change F, and continue unrelated updates. |
-| A is still open 60 seconds after a normal quit request | Mark A as failed and keep F protected. Stein leaves save dialogs to the user and never forces a quit. |
+| A is still open 90 seconds after shutdown begins | Mark A as failed and keep F protected. Stein leaves save dialogs to the user and never forces a quit. |
 | A exited and Homebrew times out downloading A | Display A’s error, recheck receipts and continue with B and F if safe. Homebrew controls network timeouts and retries. |
 | There are failed updates | OK stays disabled. Retry failed items or choose Handle Later for a 24-hour reminder. |
 
 ### Quitting and reopening apps
 
 - Save work in every window and check active database connections, remote jobs and containers before approving a quit. Multiple windows in one app can close together. Stein does not capture documents, window titles, credentials or launch arguments. The app and [macOS window settings](https://support.apple.com/102318) determine what returns, including tabs, projects, connections and unsaved work.
-- The prompt counts main instances and helper apps. All main instances of a single installation share one approval and a 60-second deadline. A new main instance stops further quit requests and defers affected upgrades for 24 hours. The target app controls requests already sent.
+- The prompt counts main instances and helper apps. All main instances of a single installation share one approval and a 90-second deadline. A new main instance stops further quit requests and defers affected upgrades for 24 hours. The target app controls requests already sent.
 - Stein gives the main app time to stop its children before requesting normal exits from verified helpers. It checks locations, signatures and process identities. If the main app exits first, the error lists remaining process names and PIDs for lookup in Activity Monitor. Stein never forces a quit.
 - Stein compares Homebrew paths, running apps and macOS application registrations. Different installations with the same bundle ID block the affected upgrade and display the paths. Stale registrations and symlinks to the same app do not count. A closed, unregistered copy may escape detection.
-- With approval, Stein uses the [Docker Desktop stop command](https://docs.docker.com/reference/cli/docker/desktop/stop/) and checks for remaining processes within the same 60-second deadline. If processes remain, confirm that containers can be interrupted before quitting Desktop normally. Containers follow their own [restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/) when Desktop reopens.
+- With approval, Stein uses the [Docker Desktop stop command](https://docs.docker.com/reference/cli/docker/desktop/stop/) and checks for remaining processes within the same 90-second deadline. If processes remain, confirm that containers can be interrupted before quitting Desktop normally. Containers follow their own [restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/) when Desktop reopens.
 - After the batch, Stein reopens only apps it asked to quit and verified had exited, once per installation. It skips apps that were initially closed or have already reopened. Successful updates require matching identity, location and publisher with a valid signature. Failed or deferred updates also require the original version and code directory hash. Unverified apps stay closed with a notice. A launch warning never triggers another installation.
 
 ### Updates requiring sudo
@@ -159,5 +161,7 @@ STEIN_LOCAL_CHECK=1 swift test
 ```
 
 On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and tests multiple instances, embedded and adjacent helpers, refusal, new launches during shutdown and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature, stop tool and active instance grouping without starting or stopping Docker.
+
+Run `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests` to exercise the full 90-second deadline. A fixture helper refuses to exit after its main app closes. The test confirms that Stein waits for the shared deadline before reporting the timeout. Routine tests use a shorter deadline.
 
 See the [requirements and acceptance criteria](Design/Stein-requirements.md) and [interface design](Design/Stein-interface.md).

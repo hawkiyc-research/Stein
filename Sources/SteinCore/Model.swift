@@ -74,7 +74,8 @@ public func tr(_ zh: String, _ en: String) -> String { Language.isChinese ? zh :
 public enum Policy {
     public static let interval: TimeInterval = 6 * 3600
     public static let day: TimeInterval = 24 * 3600
-    public static let quitTimeout: TimeInterval = 60
+    public static let quitTimeout: TimeInterval = 90
+    public static let quitTimeoutText = String(Int(quitTimeout))
     public static let retryDelay: TimeInterval = 15 * 60
 }
 

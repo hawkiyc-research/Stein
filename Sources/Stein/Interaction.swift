@@ -316,8 +316,8 @@ enum ProcessTable {
         let note = DesktopStop.handles(item)
             ? tr("停止 Docker Desktop 會中斷本機容器，容器是否重啟取決於其設定。\n",
                  "Stopping Docker Desktop interrupts local containers. Their restart policies determine which return.\n") : ""
-        let save = tr("請先儲存所有工作與連線狀態。Stein 會嘗試正常關閉已列入的實例和可驗證的輔助程式，最多等 60 秒，不會強制關閉。",
-                      "Save your work and sessions first. Stein requests a normal quit for these instances and verified helpers. It waits up to 60 seconds without forcing a quit.")
+        let save = tr("請先儲存所有工作與連線狀態。Stein 會嘗試正常關閉已列入的實例和可驗證的輔助程式，最多等 \(Policy.quitTimeoutText) 秒，不會強制關閉。",
+                      "Save your work and sessions first. Stein requests a normal quit for these instances and verified helpers. It waits up to \(Policy.quitTimeoutText) seconds without forcing a quit.")
         let reopen = count > 0
             ? tr("整批結束後只重開一次。視窗、分頁和連線能否還原由 App 決定。",
                  "Stein reopens the app once at the end of the batch. The app controls which windows, tabs and connections return.")
