@@ -2,7 +2,7 @@
 
 ## 繁體中文
 
-Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [D 版啤酒杯與雙上箭頭](BrewBell-D.png)、標題和狀態。中央留出暮色中的山林，右側只留一座小型釀酒廠，配上啤酒花招牌與暖色窗光。兩扇拱窗各有一座矮寬的銅鍋，鍋口升起少量蒸氣。插畫收在金色分隔線上方，保留清楚的閱讀區。
+Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [D 版啤酒杯與雙上箭頭](BrewBell-D.png)、標題和狀態。中央留出暮色中的山林，右側只留一座小型釀酒廠，配上啤酒花招牌與暖色窗光。兩扇拱窗保留第一版的銅製麥汁煮沸鍋。插畫收在金色分隔線上方，保留清楚的閱讀區。
 
 以下兩張圖為 1448 × 1086 的靜態設計稿，使用內建 imagegen 工具製作。圖中的程式、版本、勾選狀態和更新結果都是範例。功能與提醒規則以[需求與驗收規格](BrewBell-requirements.md)為準。
 
@@ -29,7 +29,7 @@ Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [
 
 ## English
 
-Stein takes its name from the German beer mug. The original composition places [icon D with its twin upward chevrons](BrewBell-D.png), the title and the status on the left. Wooded hills at dusk leave open space in the center. A small brewery with a hop sign and warm windows sits to the right. A low, wide copper vessel releases a little steam in each arch. The illustration stays above the gold divider so the content remains easy to read.
+Stein takes its name from the German beer mug. The original composition places [icon D with its twin upward chevrons](BrewBell-D.png), the title and the status on the left. Wooded hills at dusk leave open space in the center. A small brewery with a hop sign and warm windows sits to the right. The original copper wort kettles are visible through the two arched windows. The illustration stays above the gold divider so the content remains easy to read.
 
 These two static 1448 × 1086 concept images were created with the built-in imagegen tool. The package names, versions, selections and results are illustrative. See the [requirements and acceptance criteria](BrewBell-requirements.md) for behavior and reminder rules.
 
@@ -54,20 +54,7 @@ The screen shows four outcomes in one batch. A red cross marks A’s quit timeou
 
 ### Generation prompts
 
-The two final edits below use the original brewery compositions as their targets. The progress edit also uses the revised selection window as its kettle reference. The original composition prompts follow.
-
-#### Final selection window
-
-```text
-Use case: precise-object-edit. The supplied FIRST VERSION of the Stein Mac app window is the exact edit target. Deliver a faithful complete 4:3 screenshot. The only editable objects are the two tiny copper shapes seen INSIDE the two adjacent arched ground-floor windows of the little distant brewery in the top right. They occupy about 1% of the image. Change the two silhouettes in those windows to squat, very WIDE copper beer brewing vessels, one short round open mash tun and one low broad brew kettle, softly lit from the side, subtle straight-sided barrel-shaped bodies with open horizontal oval rims, a tiny breath of steam, NO long neck, no column, no pipe or metal tower visible on top of the vessels. The upper portions of the arched windows remain warm glowing empty glass. Keep these vessels small, almost silhouettes within those same window openings. Keep the quiet uncluttered, atmospheric forest landscape and existing little red roof brewery at the SAME small distance and scale, just as supplied. Keep the original thin exterior brick chimney on the roof, subdued smoke, hops sign on the right, dark teal pine hills and all the negative space. Absolutely no people, foreground objects, new ornament, additional buildings or additions to the scene. The artwork must stay entirely above the thin horizontal gold line.
-Pixel-perfect preservation outside both little arched windows. No changes to the surrounding image or UI, same margins, size and 4:3 aspect. Preserve the original top-left pixel mug icon including the double mint chevrons. Reproduce exactly “Stein”, “可用更新”, “已選取 2 個項目”. Preserve every character, digit and checkbox, the four rows Tendedero 2.2.0 2.3.0 and XnView MP 1.8.0 1.8.1 checked, wget 1.24.5 1.25.0 and git 2.50.0 2.51.0 unchecked, and all 4 bottom buttons “全選”, “全不選”, “取消”, “更新”. Keep the Mac app window framing, typography and color exactly. Do not crop or zoom.
-```
-
-#### Final progress window
-
-```text
-Use case: precise-object-edit. Image 1 (Stein 更新進度) is the screenshot to deliver. Keep that exact original 4:3 composition. Image 2 is a detail reference for just TWO tiny copper beer kettles INSIDE the distant brewery's two adjacent ground-floor arched windows. Use those two low, broad, softly lit copper vessels with open rims and slight steam from the reference in the same small arched windows of the first image. The rest of the brewery stays unchanged at the original small size. Keep the same subdued 16-bit pine landscape, chimney and spacious composition, no additions. No tall copper columns or pipes, no people. Change nothing else. Leave the entire UI and original shot exactly as in the FIRST image. Preserve the first image’s original icon and title “Stein”, “更新進度”, “1 個項目更新失敗”, “項目”, “更新狀態”, “繪圖工具 A”, “轉檔工具 B”, “共用套件 F”, “wget”, their original pictograms and status text “失敗（關閉逾時）”, “24 小時後提醒”, “維持原版本”, “更新完成”, warning strip “A 仍在執行，請先儲存檔案再重試。” and footer buttons “重試失敗項目”, “稍後處理”, disabled grey “確定”. Exact margins and labels, no changes to any typography, text, colors, or layout. Do NOT use the selection list or checkboxes from image 2. Deliver the original first screen with the subtle copper kettle detail from the second.
-```
+These two original compositions provide the visual reference for the native interface. The app crops the brewery and decorative sprites from the first layout and renders every control and label separately.
 
 #### Original selection composition
 

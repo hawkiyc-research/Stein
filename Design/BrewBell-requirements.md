@@ -1,8 +1,8 @@
-# Stein · 產品需求與驗收草案
+# Stein · 產品需求與驗收規格
 
-**2026-12-18 · 核心操作流程已確認，待確認實作方案**
+**2026-12-18 · 0.1.0**
 
-本文記錄預期行為與待確認的建議。尚未實作、安裝或註冊背景服務。英文版接在中文版之後。
+本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
 ## 繁體中文
 
@@ -16,7 +16,7 @@
 | 排除方案 | 全量自動升級會影響刻意保留的開發環境。跨套件管理器更新、手動覆蓋同名 App 與自行架設推播服務均超出第一版範圍。 |
 | 限制與風險 | 依賴本機 Homebrew、可用的套件來源與 macOS 背景執行權限。升級前檢查共用相依套件與執行中的程式。保護仍在使用的套件，延後會動到它們的升級。關閉逾時的目標列為失敗，其他獨立更新繼續。 |
 | 驗收重點 | 在監控清單確認零項會停查。在更新清單未勾選任何項目時，「更新」反灰。已監控的必要相依套件只列明細，未監控的須先同意。更新完成、前景查無更新與跳過全部三條流程均按第 3 節規則退回背景並隱藏 Dock 圖示。 |
-| 建議實作順序 | 先用唯讀查詢驗證清單與版本，再驗證介面、提醒與選擇保存，接著在隔離環境測試升級，最後驗證登入、喚醒與錯誤復原。第 5 節的每 6 小時檢查一次仍為建議值。 |
+| 實作順序 | 先用唯讀查詢驗證清單與版本，再驗證介面、提醒與選擇保存，接著在隔離環境測試升級，最後驗證登入、喚醒與錯誤復原。 |
 
 ### 1. 使用情境與範圍
 
@@ -25,7 +25,7 @@
 - **第一版可選擇監控**所有已安裝的 Formula、Cask、相依套件、CLI 與既有第三方 Tap 的項目。顯示名稱及 Homebrew 可提供的目標版本。保留原有安裝來源、使用者設定及版本鎖定。
 - **第一版範圍外**包括非 Homebrew 安裝的軟體、跨套件管理器升級、無人同意就安裝套件、擅自解除鎖定、刪除 Homebrew 管理範圍外的同名 App、代管密碼及自行架設推播伺服器。
 - **圖示**採用[第二輪 D](BrewBell-concepts-02.png)的深綠底、像素啤酒杯與雙上箭頭。[獨立 PNG](BrewBell-D.png)與[設計紀錄](Icon-design.md)供後續製作使用。
-- **名稱與介面**採用 Stein。[Stein](https://www.dictionary.com/browse/stein) 在此取德式啤酒杯之意，與 D 版圖示呼應。所有視窗延續精緻的復古像素風格。沿用第一版山林與小酒廠橫幅，在拱窗內畫矮寬的銅製釀造鍋。標題插畫、狀態圖案與按鈕保留像素細節，繁中與英文內文使用清晰的系統字體，版本號以等寬數字對齊。狀態同時使用文字與圖示。參考[視覺設計與概念圖](Stein-interface.md)。
+- **名稱與介面**採用 Stein。[Stein](https://www.dictionary.com/browse/stein) 在此取德式啤酒杯之意，與 D 版圖示呼應。所有視窗延續精緻的復古像素風格。沿用第一版山林與小酒廠橫幅，保留拱窗內原版的銅製麥汁煮沸鍋。標題插畫、狀態圖案與按鈕保留像素細節，繁中與英文內文使用清晰的系統字體，版本號以等寬數字對齊。狀態同時使用文字與圖示。參考[視覺設計與概念圖](Stein-interface.md)。
 
 ### 2. 監控項目與啟動方式
 
@@ -96,9 +96,10 @@
 
 #### 關閉逾時與未儲存文件
 
-- 每個獲准關閉的程式各自計時。從發出正常退出要求起算，使用者尚未按「關閉 App」時不計時。建議上限為 **60 秒**，確切秒數待確認。
+- 每個獲准關閉的程式各自計時。從發出正常退出要求起算，使用者尚未按「關閉 App」時不計時。上限為 **60 秒**。
 - 等待期間提示使用者檢查儲存對話框。到期仍未確認退出時，停止等待並將該目標標為「失敗（關閉逾時）」。保留程式與對話框供使用者處理，禁止強制結束或自動回應，也不開始該目標的升級。
 - 若 A 逾時，仍須保護 F。需要變更 F 的 B 延後 24 小時，A 留在失敗清單。A 之後才退出也不會自動續跑已失敗的升級。選擇「重試失敗項目」時重新查核，不自動重跑 B 或已成功的項目。
+- 若 A 已正常退出，接著才因下載或安裝失敗而停止，顯示 Homebrew 對 A 回報的錯誤。Homebrew 自行決定網路逾時和重試，60 秒僅適用於關閉程式。重新核對執行狀態、安裝紀錄及相依計畫。若沒有其他阻擋，B 可繼續升級 F。若 F 已完成升級則驗證結果，避免重複安裝。
 
 #### 各視窗何時退回背景並隱藏 Dock 圖示
 
@@ -147,6 +148,7 @@
 | A 正在使用 F，B 也需要 F，但 B 的更新無須變更 F 或 A | 若其他條件均符合，允許升級 B。單純共用套件不構成延後理由 |
 | 按「關閉 App」後 A 等待存檔至逾時，B 必須升級 A 使用的 F，E 獨立 | A 顯示「失敗（關閉逾時）」，無強制結束或代答。B 延後 24 小時，F 保留原版本，E 可完成。「確定」反灰，保留「重試失敗項目」及「稍後處理」 |
 | A 在期限後才退出，使用者隨後按「重試失敗項目」 | 遲到的退出事件不會觸發升級。重試時重新評估 A 及必要相依，不自動重跑已延後的 B 或已完成的 E |
+| A 正常退出，升級時 Homebrew 回報下載逾時，B 與 F 的來源可用 | 只有 A 列為失敗並顯示 Homebrew 錯誤。B、F 與獨立項目繼續更新。重試只重查 A 所需的變更，B 的既有提醒不順延 |
 | A 在送出退出要求後、期限內儲存文件並正常結束 | 確認退出且安裝前重查通過才可升級。若 A 在安裝前重新啟動，不得變更使用中的 F |
 | 英文與繁中視窗顯示長套件名、版本及不同更新狀態 | 使用 Stein 名稱與復古像素視覺。標籤、版本及按鈕清楚可讀，成功、失敗及延後都有文字與圖示，停用按鈕清楚可辨 |
 | 監控 A、B、C，但未監控的 D 出現新版本 | D 不觸發「下一版本」提醒，也不以獨立更新項目出現在清單 |
@@ -164,29 +166,29 @@
 | 19:00 選今晚，20:00 睡眠，21:10 才喚醒 | 21:10 補查，有更新才提醒，沒有主動喚醒 |
 | 只更新 A，B、C 都不是必要相依項目 | A 驗證成功後移出清單，B、C 在 24 小時後重查 |
 
-### 5. 調查結果與建議，待確認
+### 5. 檢查方式與執行限制
 
-**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，建議清醒期間每 6 小時檢查一次，登入及實際喚醒加查，提醒到期獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」或確認非空監控清單才查。若同時觸發，合併成一次查詢。這個間隔是建議值。
+**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，清醒期間每 6 小時檢查一次，登入及實際喚醒加查，提醒到期獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」或確認非空監控清單才查。若同時觸發，合併成一次查詢。
 
 **取得並判斷版本。** 先讀取已儲存的監控設定。空清單直接結束，不呼叫 Homebrew。非空時先完成本機盤點及新項目詢問。若已無有效目標，同樣停止，不把空參數傳給 Homebrew。有目標才用 [Homebrew CLI](https://docs.brew.sh/Manpage) 刷新來源，搭配[安裝資訊](https://docs.brew.sh/Querying-Brew)與指定目標的 `brew outdated --json=v2` 判斷版本。只對已監控的 Cask 使用必要的 `--greedy` 檢查，只對已監控的 HEAD 安裝查上游提交。Homebrew 共用套件來源資料，刷新來源可能取得整個 Tap 的資訊。以安裝位置、套件種類、Tap 和完整套件名稱識別項目，避免同名混淆。以 Homebrew 的版本判斷為準，保留 build 與修訂版本。檢查階段的 `brew update` 可能更新 Homebrew 本身及執行必要遷移。套件升級使用選定的明確目標，不執行無參數的全量升級。
 
 - [無固定版本的 Cask](https://docs.brew.sh/Cask-Cookbook) 可能要下載檔案比對，增加流量。顯示「最新版本號未提供」，有可靠內容指紋才用於下一版本提醒。遇到無可靠版本或指紋時，建議標明無法判斷，避免反覆彈窗或宣稱已是最新版。
 - 套件被鎖定、停用、來源失聯或需要新授權時，保留狀態並解釋原因。CLI 失敗、離線及部分來源失敗不可宣稱「沒有更新」。建議背景採有上限的延遲重試，手動檢查顯示原因。
-- 參考 [Homebrew 指令手冊](https://docs.brew.sh/Manpage)，以 `brew upgrade --dry-run` 預覽變更，對可能變動的每個 Formula 分別用 `brew uses --installed --recursive` 找出已安裝的直接及間接使用者。多個 Formula 一起查會取交集，可能漏掉只用其中一項的程式。套件宣告與預覽都無法證明程式已退出。須交叉比對本機安裝紀錄及執行狀態，考慮 Homebrew 也可能更新反向相依套件或重裝連結損壞的項目。若異動範圍無法確定，保留受影響項目並說明。若有人從 Terminal 同時修改安裝，先重查再執行。
+- 以 [Homebrew 指令手冊](https://docs.brew.sh/Manpage)所列的 `brew upgrade --dry-run` 預覽，利用本機收據追蹤正在執行的項目及其直接與間接相依關係。對 Cask 加查 `brew deps --cask --missing`，比對實際連結，對缺少的 Formula 以 `brew install --dry-run` 查核其他可能異動。驗證通過後才執行指定目標的升級。計畫無法解析或範圍改變就暫停受影響項目。
 - App 目錄已有多份同名程式時，以 Homebrew 管理路徑核對目標。歸屬不明就暫停該項。升級後核對安裝紀錄、實際 App 路徑與可取得的版本，避免把其他副本誤判為成功。保留其他來源的副本與使用者設定。
 
-**macOS 行為。** 建議以原生 Swift、AppKit 與 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 評估背景工作與前景視窗，技術架構待驗證。使用者層級的背景服務會在[登入](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29)後運行，系統授權由使用者控制。透過[喚醒事件](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification)和持久化提醒處理睡眠或關機錯過的時間。鎖定期間避免顯示視窗。macOS [保留前景焦點決定權](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation)，無法取得時建議顯示 Dock 圖示並請求注意。
+**macOS 行為。** 以原生 Swift、AppKit、SwiftUI 與 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 處理背景工作與前景視窗。使用者層級的背景服務會在[登入](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29)後運行，系統授權由使用者控制。透過[喚醒事件](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification)和持久化提醒處理睡眠或關機錯過的時間。鎖定期間避免顯示視窗。macOS [保留前景焦點決定權](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation)，無法取得時建議顯示 Dock 圖示並請求注意。
 
-**安全與資源。** [送出結束要求](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29)後，以[實際退出狀態](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated)確認結果。[儲存文件流程](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29)可能延遲或取消退出。已送出的退出要求由目標程式處理，Stein 逾時只能停止等待。Apple 說明 App Sandbox 內的程式無法用此 API 結束其他 App，需在封裝前驗證。[一般結束通知](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification)可能漏掉背景 App。遇到無法安全處理的 CLI 工作、服務或不明程序，保留正在使用的相依套件並依第 3 節區分延後與失敗。保留服務原啟動設定，不強制停止工作。套件管理器共用安裝目錄及鎖，寫入操作需協調，獨立查詢可在限制資源下並行。使用真實進度，無可用百分比時顯示階段。預設資料留在本機，更新檢查會聯絡 Homebrew、現有 Tap 和必要的上游來源。無須自建伺服器，發佈方式、簽章、時程與預算待確認。
+**安全與資源。** [送出結束要求](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29)後，以[實際退出狀態](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated)確認結果。[儲存文件流程](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29)可能延遲或取消退出。已送出的退出要求由目標程式處理，Stein 逾時只能停止等待。Apple 說明 App Sandbox 內的程式無法用此 API 結束其他 App，目前的本機版本未啟用 App Sandbox。[一般結束通知](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification)可能漏掉背景 App。遇到無法安全處理的 CLI 工作、服務或不明程序，保留正在使用的相依套件並依第 3 節區分延後與失敗。保留服務原啟動設定，不強制停止工作。套件管理器共用安裝目錄及鎖，寫入操作需協調，獨立查詢可在限制資源下並行。使用真實進度，無可用百分比時顯示階段。預設資料留在本機，更新檢查會聯絡 Homebrew、現有 Tap 和必要的上游來源。無須自建伺服器，本機建置預設採用臨時簽章。
 
-### 6. 建議的實作與驗收順序
+### 6. 實作與驗收順序
 
 1. 先用測試資料及唯讀查詢驗證 Formula、Cask、第三方 Tap、鎖定與特殊版本判定。新增套件不需修改 App。
 2. 驗證英語與繁中、首次設定、主動停查、重新啟動、安裝清單比對、新項目詢問與選擇保存、手動入口、前景和背景檢查、Dock 圖示、各視窗關閉鈕的行為與全部提醒案例。測試全程不得開啟終端機視窗。
 3. 在隔離環境驗證相依升級授權與拒絕後的提醒、共用相依的兩種延後情境、間接相依、正常退出、存檔逾時、遲到的退出通知、背景服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
-**實作前待確認的建議**為清醒期間每 6 小時例行檢查一次，正常退出要求送出後每個程式最多等待 60 秒。
+**時間設定**為清醒期間每 6 小時例行檢查一次，正常退出要求送出後每個程式最多等待 60 秒。
 
 ---
 
@@ -202,7 +204,7 @@
 | Excluded approaches | Unattended bulk upgrades can disrupt development environments. Cross-manager updates, manually overwriting apps with matching names and operating a push service are outside the first release. |
 | Constraints and risks | Stein relies on a local Homebrew installation, accessible package sources and macOS background permissions. Check shared dependencies and running software before upgrades. Protect packages in use and defer changes that would affect them. Record a quit timeout as a failure for that target and continue independent updates. |
 | Acceptance criteria | Confirming an empty monitoring list suspends checks. An empty update selection cannot be submitted. List required monitored dependencies and obtain consent for unmonitored ones. After success, a foreground check with no updates or skipping all updates, return to the background and hide the Dock icon as specified in section 3. |
-| Proposed implementation order | Validate inventory and versions with read-only checks, then windows, reminders and persistence. Test upgrades in isolation before checking login, wake and recovery. The six-hour interval in section 5 remains a proposal. |
+| Implementation order | Validate inventory and versions with read-only checks, then windows, reminders and persistence. Test upgrades in isolation before checking login, wake and recovery. |
 
 ### 1. Purpose and scope
 
@@ -211,7 +213,7 @@ Stein helps Mac users maintain infrequently opened apps, command-line tools and 
 - **Available for monitoring** are all installed formulae, casks, dependencies, CLI tools and items from existing third-party taps. Show names and available target versions. Respect installation sources, settings and pins.
 - **Outside the first release** are software installed outside Homebrew, cross-manager upgrades, unattended package installation without user confirmation, removing pins, deleting unrelated app copies, storing passwords and running a custom push server.
 - **Artwork** uses [round two, option D](BrewBell-concepts-02.png), with a dark green tile, pixel-art mug and two upward chevrons. See the [standalone PNG](BrewBell-D.png) and [design record](Icon-design.md).
-- **Name and interface.** [Stein](https://www.dictionary.com/browse/stein) refers to a traditional German beer mug and matches icon D. All windows share a refined retro aesthetic. Keep the original banner with wooded hills, a small brewery and low, wide copper vessels inside its arched windows. Use pixel art in headers, status symbols and button details. Use readable system type for Traditional Chinese and English, tabular digits for versions, and text alongside status icons. See [visual direction and mockups](Stein-interface.md).
+- **Name and interface.** [Stein](https://www.dictionary.com/browse/stein) refers to a traditional German beer mug and matches icon D. All windows share a refined retro aesthetic. Keep the original banner with wooded hills, a small brewery and the original copper wort kettles inside its arched windows. Use pixel art in headers, status symbols and button details. Use readable system type for Traditional Chinese and English, tabular digits for versions, and text alongside status icons. See [visual direction and mockups](Stein-interface.md).
 
 ### 2. Monitoring and launch behavior
 
@@ -282,9 +284,10 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 
 #### Quit timeouts and unsaved documents
 
-- Track a separate deadline for each approved quit request. Start it when sending the normal quit request. Time spent awaiting the user's decision to click Quit App does not count. The proposed limit is **60 seconds**, pending confirmation.
+- Track a separate deadline for each approved quit request. Start it when sending the normal quit request. Time spent awaiting the user's decision to click Quit App does not count. Each app has a **60-second** deadline.
 - Prompt the user to check for save dialogs while waiting. If exit remains unconfirmed at the deadline, stop waiting and mark that target “Failed (quit timed out)”. Leave the app and its dialogs under the user's control. Never force quit, answer a dialog or start that target's upgrade.
 - If A times out, keep F protected. Defer B for 24 hours if it requires changing F. Keep A in the failed list. A late exit cannot resume the failed upgrade automatically. Retry Failed Items rechecks the plan without automatically retrying B or successful items.
+- If A has quit and its download or installation subsequently fails, display Homebrew’s error for A. Homebrew controls network timeouts and retries. The 60-second limit applies only to quitting. Recheck processes, receipts and the plan. If safe, continue with B and F. If F already changed, verify it before proceeding.
 
 #### When each window returns Stein to the background and hides the Dock icon
 
@@ -333,6 +336,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | A and B use F but upgrading B would leave both F and A untouched | Allow B if otherwise eligible. Merely sharing a dependency does not require deferral |
 | After Quit App, A waits at a save prompt past the deadline. B must upgrade F used by A, and E is independent | Show “Failed (quit timed out)” for A. Never force quit or answer the prompt. Defer B for 24 hours, preserve F and allow E to finish. Disable OK and offer Retry Failed Items and Handle Later |
 | A exits late and the user then chooses Retry Failed Items | A late exit cannot trigger installation. Recheck A and its required dependencies on retry without automatically retrying deferred B or completed E |
+| A quits normally, then Homebrew times out while downloading A. B and F remain available | Show the error for A alone. Let B, F and independent updates proceed. Retry only changes needed by A and preserve existing reminder deadlines |
 | A saves and exits normally after the quit request but before the deadline | Require verified exit and a final preflight before upgrading. If A relaunches before installation, protect F while in use |
 | Display long package names, versions and different outcomes in English and Traditional Chinese | Use the Stein name and retro pixel styling. Keep labels, versions and controls legible. Pair success, failure and deferral text with icons and distinguish disabled buttons |
 | Monitor A, B and C while unmonitored D gets an update | D cannot trigger a new-version reminder or appear as an independent update |
@@ -350,26 +354,26 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Choose tonight at 19:00, sleep through 20:00 and wake at 21:10 | Catch up at 21:10 and alert only if updates remain, without waking the Mac early |
 | Upgrade only A when B and C are unrelated | Remove A upon verification and recheck B and C after 24 hours |
 
-### 5. Research and proposals for review
+### 5. Scheduling and execution constraints
 
-**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, the proposed interval is six hours while awake, with additional checks on login and actual wake. The home window waits for Check for Updates or confirmation of a nonempty selection. Reminders have their own deadlines. Coalesce simultaneous triggers into a single check.
+**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, the interval is six hours while awake, with additional checks on login and actual wake. The home window waits for Check for Updates or confirmation of a nonempty selection. Reminders have their own deadlines. Coalesce simultaneous triggers into a single check.
 
 **Inventory and versions.** Read the saved monitoring selection first. If it is empty, skip Homebrew entirely. For a nonempty selection, compare local inventory and resolve new items first. Stop if no eligible targets remain. Never use an empty argument list for a version check. Otherwise use the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources, then [installation data](https://docs.brew.sh/Querying-Brew) and `brew outdated --json=v2` with explicit targets to evaluate versions. Limit `--greedy` checks to monitored casks and upstream HEAD checks to monitored HEAD installations. Refreshing shared metadata can retrieve information for an entire tap. Use the installation prefix, package kind, tap and full package name to disambiguate entries. Preserve revisions and build numbers, and rely on Homebrew’s version decisions. Source refresh can update Homebrew itself and perform migrations. Only request upgrades for explicit targets.
 
 - [Unversioned casks](https://docs.brew.sh/Cask-Cookbook) may require downloading a file for comparison. Label a missing version as “Version unavailable”. Use a reliable content fingerprint when possible. If neither is available, indicate that detection is inconclusive to avoid repeated prompts or a false all-clear.
 - Surface pins, disabled packages, unavailable sources and authorization requirements. Offline checks, command failures and partial results must never produce a false all-clear. Use bounded retries for background failures and show reasons during manual checks.
-- The [Homebrew manual](https://docs.brew.sh/Manpage) documents `brew upgrade --dry-run` to preview changes and `brew uses --installed --recursive` to find installed direct and transitive dependents. Query each potentially changed formula separately. Passing several returns an intersection and can miss consumers of just one formula. Neither declarations nor a preview establish process exit. Cross-check local receipts and running software, accounting for possible upgrades of outdated dependents or reinstalls for broken linkage. Hold affected upgrades and explain uncertainty if the scope is unclear. Recheck if another Homebrew operation changes the installation.
+- Use `brew upgrade --dry-run` from the [Homebrew manual](https://docs.brew.sh/Manpage) and traverse local receipts for direct and transitive dependencies of running consumers. For casks, cross-check `brew deps --cask --missing` against linked installations. Preview missing formulae with `brew install --dry-run` to identify potential additional changes. Upgrade explicit targets only after checks. Stop affected plans if scope changes or cannot be parsed.
 - Identify the Homebrew-managed app by path when duplicates exist. Pause on ambiguous ownership. Verify the receipt, path and available version after upgrading, preserving unrelated copies and user settings.
 
-**macOS behavior.** Evaluate native Swift, AppKit and [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) for the UI and background work. Architecture remains open. User-level services run after [login](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29) subject to approval. Combine persisted deadlines with [wake events](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification) to recover missed work. Avoid displaying over a locked screen. [macOS controls activation](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation). If focus is unavailable, show the Dock icon and request attention.
+**macOS behavior.** Use native Swift, AppKit, SwiftUI and [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) for the UI and background work. User-level services run after [login](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29) subject to approval. Combine persisted deadlines with [wake events](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification) to recover missed work. Avoid displaying over a locked screen. [macOS controls activation](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation). If focus is unavailable, show the Dock icon and request attention.
 
-**Safety and resources.** Check [actual exit](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated) after [requesting normal termination](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29). [Document saving](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29) can delay or cancel termination. The target controls a pending request. Stein can stop waiting when the deadline expires. Apple documents that sandboxed apps cannot use this API to quit other apps. Verify this constraint before packaging. [Ordinary termination notifications](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification) can omit background apps. For CLI jobs, services or unknown processes that cannot be stopped safely, protect in-use dependencies and distinguish deferrals from failures as in section 3. Let independent targets proceed. Preserve service startup settings. Coordinate writes that share the Homebrew prefix and locks. Bound concurrent independent reads. Show actual phases where percentages are unavailable. Keep state local, with checks contacting Homebrew, existing taps and necessary upstream sources. There is no need for a custom server. Distribution, signing, schedule and budget remain open.
+**Safety and resources.** Check [actual exit](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated) after [requesting normal termination](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29). [Document saving](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29) can delay or cancel termination. The target controls a pending request. Stein can stop waiting when the deadline expires. Apple documents that sandboxed apps cannot use this API to quit other apps. Local builds run outside App Sandbox. [Ordinary termination notifications](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification) can omit background apps. For CLI jobs, services or unknown processes that cannot be stopped safely, protect in-use dependencies and distinguish deferrals from failures as in section 3. Let independent targets proceed. Preserve service startup settings. Coordinate writes that share the Homebrew prefix and locks. Bound concurrent independent reads. Show actual phases where percentages are unavailable. Keep state local, with checks contacting Homebrew, existing taps and necessary upstream sources. There is no need for a custom server. Local builds use ad hoc signing by default.
 
-### 6. Proposed implementation and verification order
+### 6. Implementation and verification order
 
 1. Validate discovery with fixtures and read-only queries, including formulae, casks, third-party taps, pins, unusual versions and newly installed packages.
 2. Verify localization, first run, persistent suspension, relaunch, inventory comparison, new-item prompts, saved decisions, the home window, foreground and background checks, Dock transitions, the close button behavior in each window and the reminder test matrix. No terminal window should appear in any flow.
 3. In isolation, verify dependency consent and post-refusal reminders, both shared dependency deferrals, transitive dependencies, graceful exit, a timeout at a save prompt, late exit notifications, background services, partial failures, retries and post-upgrade checks.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
-**Proposed values for confirmation** are six hours between routine checks while awake and a 60-second timeout per app from the moment a normal quit request is sent.
+**Timing** is six hours between routine checks while awake and a 60-second deadline per app from the moment a normal quit request is sent.

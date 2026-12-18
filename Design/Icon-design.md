@@ -14,7 +14,7 @@
 
 Stein 取德式啤酒杯之意。原始圖檔保留 BrewBell 檔名以維持既有連結。視窗如何延續圖示的配色和像素細節，見[介面設計與概念圖](Stein-interface.md)。
 
-使用內建 imagegen 產生概念圖及兩次修訂。第一輪比較寫實、扁平、黏土和像素風。第二輪將 A 的循環符號改成上箭頭，將 D 的星星換成像素雙上箭頭。第三輪取 D 的視覺設計，移除標籤與比較圖背景。英文段落保留實際使用的提示詞。這是設計素材，尚未經 Xcode 封裝或驗證各種 Dock 尺寸。
+使用內建 imagegen 產生概念圖及兩次修訂。第一輪比較寫實、扁平、黏土和像素風。第二輪將 A 的循環符號改成上箭頭，將 D 的星星換成像素雙上箭頭。第三輪取 D 的視覺設計，移除標籤與比較圖背景。英文段落保留實際使用的提示詞。封裝腳本會從 D 版 PNG 建立 macOS 的多尺寸 ICNS 圖示。
 
 ---
 
@@ -30,7 +30,7 @@ Stein takes its name from the German beer mug. The original artwork retains the 
 | [BrewBell-concepts-02.png](BrewBell-concepts-02.png) | Second-round comparison of A and D, with the approved reference on the right |
 | [BrewBell-concepts-01.png](BrewBell-concepts-01.png) | Initial exploration of four directions |
 
-The built-in imagegen tool generated all three images. Packaging and small-size testing in Xcode are pending.
+The built-in imagegen tool generated all three images. The packaging script creates a multi-resolution macOS ICNS file from the standalone D artwork.
 
 ### Round 1 · Concept board
 
