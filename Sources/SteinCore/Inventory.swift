@@ -116,9 +116,10 @@ public struct Inventory: Sendable {
         var ids = Set<String>()
         var paths = Set([root.path])
         var display = name
+        let artifacts = receipt["uninstall_artifacts"] as? [Object] ?? []
         if kind == .cask {
             let installed = root.appendingPathComponent(version)
-            for artifact in receipt["uninstall_artifacts"] as? [Object] ?? [] {
+            for artifact in artifacts {
                 if let app = artifact["app"] as? [Any], let path = app.first as? String {
                     let appName = URL(fileURLWithPath: path).lastPathComponent
                     let link = installed.appendingPathComponent(path)
@@ -149,7 +150,8 @@ public struct Inventory: Sendable {
         return Item(prefix: prefix.path, kind: kind, token: name, tap: tap, name: display, version: version,
                     requested: receipt["installed_on_request"] as? Bool, dependencies: dependencies,
                     paths: paths.sorted(), bundleIDs: ids,
-                    pinned: fm.fileExists(atPath: prefix.appendingPathComponent("var/homebrew/" + pinnedDir + "/" + name).path))
+                    pinned: fm.fileExists(atPath: prefix.appendingPathComponent("var/homebrew/" + pinnedDir + "/" + name).path),
+                    elevatedRemoval: kind == .cask && ManualUpdate.elevatedRemoval(artifacts))
     }
 }
 

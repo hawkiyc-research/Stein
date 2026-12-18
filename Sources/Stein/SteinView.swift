@@ -30,6 +30,7 @@ struct SteinView: View {
             if model.updating { return tr("正在處理更新","Working on your updates") }
             let n = model.batch.failures.count
             if n > 0 { return tr("\(n) 個項目更新失敗","Failed updates · \(n)") }
+            if model.batch.needsAttention { return tr("部分項目需到終端機更新","Some items require Terminal") }
             if !model.batch.notices.isEmpty { return tr("處理完畢，請查看項目提示","Finished · Review the notices below") }
             return tr("本次更新已完成","Updates complete")
         default: return ""
@@ -96,7 +97,7 @@ struct SteinView: View {
             primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled)
         case .picker,.selection:
             secondary(tr("全選","Select All")) {
-                model.checked = Set(picking ? model.installed.map(\.id) : model.available.map(\.id))
+                model.checked = picking ? Set(model.installed.map(\.id)) : model.selectable
             }
             secondary(tr("全不選","Deselect All")) { model.checked = [] }
             Spacer()
@@ -108,13 +109,15 @@ struct SteinView: View {
                 }.buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction).disabled(model.checked.isEmpty)
             }
         case .progress:
-            if !model.updating && !model.batch.failures.isEmpty {
-                Button(tr("重試失敗項目","Retry Failed Items")) { model.startUpgrade(retry:true) }
-                    .buttonStyle(SteinButtonStyle(primary:true))
+            if !model.updating && model.batch.needsAttention {
+                if !model.batch.failures.isEmpty {
+                    Button(tr("重試失敗項目","Retry Failed Items")) { model.startUpgrade(retry:true) }
+                        .buttonStyle(SteinButtonStyle(primary:true))
+                }
                 secondary(tr("稍後處理","Handle Later"),model.handleLater)
             }
             Spacer()
-            primary(tr("確定","OK"),model.closeMessage).disabled(model.updating || !model.batch.failures.isEmpty)
+            primary(tr("確定","OK"),model.closeMessage).disabled(model.updating || model.batch.needsAttention)
         case .reminder:
             Spacer()
             primary(tr("確定","OK")) { model.finishReminder(model.reminder) }
@@ -166,13 +169,14 @@ struct SteinView: View {
     }
     private var separator: some View { Rectangle().fill(Color.pine.opacity(0.75)).frame(height:1).padding(.horizontal,14) }
     private func row(_ item: Item, _ target: String?) -> some View {
-        let marked = model.checked.contains(item.id)
+        let manual = !picking && model.manualIDs.contains(item.id)
+        let marked = model.checked.contains(item.id) && !manual
         return VStack(spacing:0) {
             Button {
                 if marked { model.checked.remove(item.id) } else { model.checked.insert(item.id) }
             } label: {
                 HStack(spacing:12) {
-                    Image(systemName:marked ? "checkmark.square.fill" : "square")
+                    Image(systemName:manual ? "lock.fill" : marked ? "checkmark.square.fill" : "square")
                         .font(.system(size:22,weight:.semibold)).symbolRenderingMode(.palette)
                         .foregroundStyle(marked ? Color.white : Color.ink.opacity(0.55), Color(red:0.04,green:0.47,blue:0.23))
                     PackageIcon(item:item,side:picking ? 30 : 43)
@@ -190,9 +194,24 @@ struct SteinView: View {
                 .font(.system(size:picking ? 14 : 16,weight:.medium,design:.monospaced))
                 .padding(.horizontal,20).frame(height:picking ? 45 : 61).contentShape(Rectangle())
             }.buttonStyle(.plain).help(item.argument + " · " + item.version + (target.map{" → " + $0} ?? ""))
-                .accessibilityValue(marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
+                .disabled(manual)
+                .accessibilityValue(manual ? tr("需要 sudo 權限","Requires sudo") : marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
+            if manual { terminalInstructions(item) }
             separator.opacity(0.5)
         }
+    }
+    private func terminalInstructions(_ item: Item) -> some View {
+        VStack(alignment:.leading,spacing:5) {
+            Label(ManualUpdate.explanation,systemImage:"terminal")
+                .font(.system(size:13,weight:.semibold)).foregroundStyle(Color.bronze)
+                .fixedSize(horizontal:false,vertical:true)
+            if let command = ManualUpdate.command(for:item) {
+                Text(command).font(.system(size:13,weight:.medium,design:.monospaced))
+                    .foregroundStyle(Color.ink).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(10).background(Color.bronze.opacity(0.09),in:RoundedRectangle(cornerRadius:7))
+            .padding(.horizontal,15).padding(.bottom,8)
     }
     private var progressList: some View {
         VStack(spacing:0) {
@@ -217,6 +236,7 @@ struct SteinView: View {
                                 Spacer()
                                 statusLabel(status).frame(width:247,alignment:.leading)
                             }.padding(.horizontal,20).padding(.vertical,7)
+                            if status == .manual { terminalInstructions(update.item) }
                             if let error = status.failure {
                                 Text(error).foregroundStyle(Color.rust).textSelection(.enabled)
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,21).padding(.bottom,8)
@@ -232,8 +252,10 @@ struct SteinView: View {
             }
             if model.batch.states.values.contains(.waiting) {
                 alert(tr("正在等待 App 與背景程序退出，最多 60 秒。","Waiting up to 60 seconds for apps and background processes to exit."))
-            } else if !model.batch.failures.isEmpty {
-                alert(tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items."))
+            } else if !model.updating && !model.batch.failures.isEmpty {
+                alert(model.batch.ids(.manual).isEmpty
+                      ? tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items.")
+                      : tr("重試會略過需要 sudo 的項目，請另行在終端機更新。","Retry skips items requiring sudo. Update those separately in Terminal."))
             }
         }.padding(.vertical,5)
     }
@@ -243,7 +265,7 @@ struct SteinView: View {
             HStack { ProgressView().controlSize(.small); Text(status.title) }.font(.headline)
         default:
             let icon = status == .verified ? "checkmark.circle.fill" : status.failure != nil ? "xmark.circle.fill" :
-                status == .protected ? "lock.fill" : "clock"
+                status == .manual ? "terminal" : status == .protected ? "lock.fill" : "clock"
             Label(status.title, systemImage:icon).font(.headline)
                 .foregroundStyle(status == .verified ? Color.pine : status.failure != nil ? .rust : .bronze)
         }

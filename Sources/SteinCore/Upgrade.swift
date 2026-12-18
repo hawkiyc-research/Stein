@@ -1,7 +1,7 @@
 import Foundation
 
 public enum UpdateStatus: Equatable, Sendable {
-    case preparing, waiting, working, verified, deferred, nextVersion, protected, failed(String)
+    case preparing, waiting, working, verified, deferred, nextVersion, protected, manual, failed(String)
     public var failure: String? { if case .failed(let text) = self { return text }; return nil }
     public var title: String {
         switch self {
@@ -12,6 +12,7 @@ public enum UpdateStatus: Equatable, Sendable {
         case .deferred: return tr("24 小時後提醒", "Remind in 24 hours")
         case .nextVersion: return tr("下一版本提醒", "Next version")
         case .protected: return tr("維持原版本", "Unchanged")
+        case .manual: return tr("需要 sudo 權限", "Requires sudo")
         case .failed: return tr("更新失敗", "Failed")
         }
     }
@@ -29,6 +30,7 @@ public struct BatchResult {
     public func ids(_ status: UpdateStatus) -> Set<String> {
         Set(states.compactMap { $0.value == status ? $0.key : nil })
     }
+    public var needsAttention: Bool { !failures.isEmpty || states.values.contains(.manual) }
     public var failures: [Update] {
         order.compactMap { states[$0]?.failure == nil ? nil : updates[$0] }
     }
@@ -140,6 +142,9 @@ struct DependencyGraph {
         result.record(update,status)
         ui.progress(result)
     }
+    private func report(_ error: Error, for target: Update) {
+        set(target, error is AdministratorRequired ? .manual : .failed(error.localizedDescription))
+    }
     private func refresh() async throws -> Set<String> {
         installed = try await service.read()
         return try await ui.running(in: installed)
@@ -160,7 +165,9 @@ struct DependencyGraph {
                 if running.contains(p.root.id) { blocked.insert(p.root.id) }
                 for change in p.dependencies where held.contains(change.id)
                     && result.states[change.id]?.failure == nil && result.states[change.id] != .deferred {
-                    if result.states[change.id] != .nextVersion { set(change, .protected) }
+                    if result.states[change.id] != .nextVersion && result.states[change.id] != .manual {
+                        set(change, .protected)
+                    }
                 }
             }
         }
@@ -192,7 +199,7 @@ struct DependencyGraph {
         }
         for (target, preview) in zip(selected, prepared) {
             switch preview {
-            case .failure(let error): set(target, .failed(error.localizedDescription))
+            case .failure(let error): report(error,for:target)
             case .success(nil): set(target, .verified)
             case .success(.some(let plan)):
                 plans.append(plan)
@@ -308,7 +315,7 @@ struct DependencyGraph {
                 if plans.first?.root.id == target.id { plans.removeFirst() }
                 // A download failure after exit never marks the shared library as busy.
                 // Re-read receipts on the next iteration, including partial installs.
-                set(target, .failed(error.localizedDescription))
+                report(error,for:target)
                 if let after = try? await service.read() {
                     for dep in plan.dependencies where result.states[dep.id] == .working {
                         if let observed = after.first(where: { $0.id == dep.id }), observed.version != dep.item.version {

@@ -48,13 +48,14 @@ struct BrewProcess: Executing {
                 var env = ProcessInfo.processInfo.environment
                 env["PATH"] = binary.deletingLastPathComponent().path + ":/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin"
                 for key in ["NO_AUTO_UPDATE", "NO_ANALYTICS", "NO_INSTALLED_DEPENDENTS_CHECK",
-                            "NO_INSTALL_CLEANUP", "NO_COLOR", "NO_ENV_HINTS", "NO_ASK", "NO_UPGRADE_QUIT_CASKS"] {
+                            "NO_INSTALL_CLEANUP", "NO_COLOR", "NO_ENV_HINTS", "NO_ASK", "NO_UPGRADE_QUIT_CASKS", "NO_SUDO"] {
                     env["HOMEBREW_" + key] = "1"
                 }
                 env["LC_ALL"] = "en_US.UTF-8"
                 env["GIT_TERMINAL_PROMPT"] = "0"
                 env["HOMEBREW_NO_EMOJI"] = "1"
                 env["NONINTERACTIVE"] = "1"
+                env.removeValue(forKey:"SUDO_ASKPASS")
                 process.environment = env
                 process.standardInput = FileHandle.nullDevice
                 let stdout = Pipe(), stderr = Pipe()
@@ -85,6 +86,7 @@ struct BrewProcess: Executing {
 public struct Scan: Sendable {
     public var updates: [Update] = []
     public var checked: Set<String> = []
+    public var manual = Set<String>()
     public var issues: [String] = []
     public init() {}
     mutating func merge(_ other: Scan) {
@@ -135,6 +137,9 @@ public struct Homebrew: Sendable {
         }
         let results = try await boundedMap(batches, brew: true) { batch in try await self.checkBatch(batch) }
         for result in results { combined.merge(result) }
+        let requirements = try await authorization(in:combined.updates)
+        combined.manual = requirements.manual
+        combined.issues += requirements.issues
         return combined
     }
     private struct Entry: Decodable {
@@ -195,13 +200,19 @@ public struct Homebrew: Sendable {
         return args + [item.argument]
     }
     func preview(_ update: Update, installed: [Item]) async throws -> Plan {
+        let current = installed.first { $0.id == update.id } ?? update.item
+        if try await needsTerminal(current) { throw AdministratorRequired() }
         let output = try await process.run(arguments(update.item, preview: true))
-        guard output.code == 0 else { throw output.failure }
+        guard output.code == 0 else { throw output.upgradeFailure }
         let plan = try Preview.parse(output.text + "\n" + output.errors, root: update, installed: installed)
+        // Dependency previews share the outer bounded pool and consent boundary.
+        for dep in plan.dependencies where dep.item.kind == .cask {
+            if try await needsTerminal(dep.item) { throw AdministratorRequired() }
+        }
         if update.item.kind == .cask {
             // A cask dry run may omit new dependencies and the formulae they affect.
             let missing = try await process.run(["deps", "--cask", "--missing", update.item.argument])
-            guard missing.code == 0 else { throw missing.failure }
+            guard missing.code == 0 else { throw missing.upgradeFailure }
             let declared = Set(plan.dependencies.flatMap { [$0.item.token, $0.item.argument] })
             let names = missing.text.split(whereSeparator: \.isWhitespace).map(String.init).filter { name in
                 guard !declared.contains(name) else { return false }
@@ -219,7 +230,7 @@ public struct Homebrew: Sendable {
                     throw SteinError(tr("無法確認必要安裝範圍。", "Cannot verify the required installations."))
                 }
                 let extra = try await process.run(["install", "--dry-run", "--formula"] + names)
-                guard extra.code == 0 else { throw extra.failure }
+                guard extra.code == 0 else { throw extra.upgradeFailure }
                 return try Preview.addInstallations(extra.text + "\n" + extra.errors, required: Set(names),
                                                     plan: plan, installed: installed)
             }
@@ -228,7 +239,7 @@ public struct Homebrew: Sendable {
     }
     func apply(_ target: Update) async throws {
         let output = try await process.run(arguments(target.item, preview: false))
-        guard output.code == 0 else { throw output.failure }
+        guard output.code == 0 else { throw output.upgradeFailure }
     }
     func verify(_ change: Update, installed: [Item]) async throws {
         guard let current = installed.first(where: { $0.id == change.id }) else {

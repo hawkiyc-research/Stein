@@ -32,6 +32,9 @@ final class HomebrewTests: XCTestCase {
     func testRefreshAndNamedOutdatedExitCode() async throws {
         let commands = Commands { args in
             if args == ["update"] { return result() }
+            if args == ["info","--json=v2","--cask","sample"] {
+                return result(#"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[{"app":["Sample.app"]}]}]}"#)
+            }
             if args == ["outdated","--json=v2","--cask","--greedy","sample"] {
                 return result(#"{"formulae":[],"casks":[{"name":"sample","current_version":"2"}]}"#,1)
             }
@@ -46,7 +49,7 @@ final class HomebrewTests: XCTestCase {
         XCTAssertEqual(scan.updates,[Update(cask,"2")])
         let calls = await commands.invocations
         XCTAssertEqual(calls.first,["update"])
-        XCTAssertEqual(calls.count,3)
+        XCTAssertEqual(calls.count,4)
     }
 
     func testBrokenTapDoesNotSuppressHealthyTarget() async throws {
@@ -74,6 +77,9 @@ final class HomebrewTests: XCTestCase {
 
     func testCaskPreviewCannotOmitNewDependency() async throws {
         let commands = Commands { args in
+            if args == ["info","--json=v2","--cask","sample"] {
+                return result(#"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[{"app":["Sample.app"]}]}]}"#)
+            }
             if args == ["upgrade","--cask","--dry-run","--greedy","sample"] {
                 return result("==> Would upgrade 1 outdated package:\nsample 1 -> 2")
             }
@@ -89,6 +95,9 @@ final class HomebrewTests: XCTestCase {
 
     func testCaskSupplementIncludesIndirectFormulaChangesForConsent() async throws {
         let commands = Commands { args in
+            if args == ["info","--json=v2","--cask","sample"] {
+                return result(#"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[{"app":["Sample.app"]}]}]}"#)
+            }
             if args == ["upgrade","--cask","--dry-run","--greedy","sample"] {
                 return result("==> Would upgrade 1 outdated package:\nsample 1 -> 2")
             }
@@ -114,6 +123,99 @@ final class HomebrewTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains("curl: (28) Operation timed out"))
             XCTAssertFalse(error.localizedDescription.contains("example.invalid"))
         }
+    }
+
+    func testReceiptDetectsOnlyElevatedUninstallSteps() {
+        let rule = ["executable":"/Library/Example/uninstall.sh","sudo":true] as [String:Any]
+        XCTAssertTrue(ManualUpdate.elevatedRemoval([["uninstall":[["script":rule,"pkgutil":["example"]]]]]))
+        XCTAssertTrue(ManualUpdate.elevatedRemoval([["uninstall":["early_script":[rule]]]]))
+        XCTAssertFalse(ManualUpdate.elevatedRemoval([["zap":[["script":rule]]],["uninstall":[["quit":["example.app"]]]]]))
+        XCTAssertFalse(ManualUpdate.elevatedRemoval([["uninstall":[["script":["sudo":false]]]]]))
+    }
+
+    func testRequiredVersusConditionalInstallSteps() throws {
+        func requires(_ value: String) throws -> Bool {
+            let data = #"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[{"postflight_steps":[{"steps":[{"type":"symlink","sudo":\#(value)}]}]}]}]}"#
+            return try ManualUpdate.elevatedInstall(Data(data.utf8),for:cask)
+        }
+        XCTAssertTrue(try requires("true"))
+        XCTAssertFalse(try requires(#""if_needed""#))
+        XCTAssertFalse(try requires("false"))
+        XCTAssertTrue(ManualUpdate.elevatedRemoval([
+            ["uninstall_preflight_steps":[["steps":[["type":"run","sudo":true]]]]]
+        ]))
+    }
+
+    func testNewPkgOrInstallerRequiresManualUpdateWithoutQuitOrUpgrade() async throws {
+        for artifact in [#"{"pkg":["Example.pkg"]}"#, #"{"installer":[{"script":{"sudo":true}}]}"#] {
+            let commands = Commands { args in
+                guard args == ["info","--json=v2","--cask","sample"] else { throw SteinError("Unexpected action") }
+                return result(#"{"casks":[{"token":"sample","tap":"homebrew/cask","artifacts":[\#(artifact)]}]}"#)
+            }
+            let brew = Homebrew(inventory:inventory,process:commands)
+            let report = try await brew.authorization(in:[Update(cask,"2"),Update(foo,"2")])
+            XCTAssertEqual(report.manual,[cask.id])
+            do {
+                _ = try await brew.preview(Update(cask,"2"),installed:[cask])
+                XCTFail("Unexpected approval")
+            } catch is AdministratorRequired {}
+            let calls = await commands.invocations
+            XCTAssertEqual(calls.count,2)
+            XCTAssertTrue(calls.allSatisfy { $0.first == "info" })
+        }
+    }
+
+    func testOldUninstallerPreventsEvenDryRunAndCommandIsOnlyText() async throws {
+        let input = Item(kind:.cask,token:"fuse-t",version:"1.2.7",elevatedRemoval:true)
+        let commands = Commands { _ in throw SteinError("Unexpected action") }
+        do {
+            _ = try await Homebrew(inventory:inventory,process:commands).preview(Update(input,"1.2.9"),installed:[input])
+            XCTFail("Unexpected approval")
+        } catch is AdministratorRequired {}
+        let calls = await commands.invocations
+        XCTAssertTrue(calls.isEmpty)
+        XCTAssertEqual(ManualUpdate.command(for:input),"brew upgrade --cask fuse-t")
+        XCTAssertEqual(ManualUpdate.command(for:other),"brew upgrade --formula studio/tools/other")
+        XCTAssertNil(ManualUpdate.command(for:Item(token:"bad;example",version:"1")))
+        XCTAssertNil(ManualUpdate.command(for:Item(token:"--help",version:"1")))
+        XCTAssertNil(ManualUpdate.command(for:Item(token:"sample",tap:"org/tap$(x)",version:"1")))
+    }
+
+    func testRuntimeSudoIsDistinctFromOrdinaryErrors() async throws {
+        for text in ["sudo: a terminal is required to read the password", "sudo: a password is required",
+                     "sudo is unavailable or disabled by HOMEBREW_NO_SUDO.", "The pkg artifact requires sudo"] {
+            XCTAssertTrue(result("",1,error:text).upgradeFailure is AdministratorRequired)
+        }
+        XCTAssertFalse(result("",1,error:"curl: (28) download timeout").upgradeFailure is AdministratorRequired)
+        XCTAssertFalse(result("",1,error:"Permission denied").upgradeFailure is AdministratorRequired)
+        let commands = Commands { _ in result("",1,error:"sudo: a terminal is required to read the password") }
+        do {
+            try await Homebrew(inventory:inventory,process:commands).apply(Update(cask,"2"))
+            XCTFail("Unexpected success")
+        } catch is AdministratorRequired {}
+    }
+
+    func testUncertainMetadataIsNotMisreportedAsSudo() async throws {
+        let commands = Commands { _ in result(#"{"casks":[{"token":"x","tap":"wrong/tap","artifacts":[]}]}"#) }
+        let brew = Homebrew(inventory:inventory,process:commands)
+        let report = try await brew.authorization(in:[Update(cask,"2")])
+        XCTAssertTrue(report.manual.isEmpty)
+        XCTAssertFalse(report.issues.isEmpty)
+        do {
+            _ = try await brew.preview(Update(cask,"2"),installed:[cask])
+            XCTFail("Metadata did not match")
+        } catch { XCTAssertFalse(error is AdministratorRequired) }
+    }
+
+    func testLocalCaskMetadataOnly() async throws {
+        guard ProcessInfo.processInfo.environment["STEIN_LOCAL_CHECK"] == "1" else { throw XCTSkip("Opt-in cask check") }
+        let inventory = try Inventory.locate()
+        let items = try await inventory.read()
+        let selected = items.filter { $0.kind == .cask }.map { Update($0,"latest") }
+        let brew = Homebrew(inventory:inventory)
+        let report = try await brew.authorization(in:selected)
+        XCTAssertTrue(report.issues.isEmpty,report.issues.joined())
+        print("Read-only cask checks",selected.count,"manual",selected.filter { report.manual.contains($0.id) }.map(\.item.token))
     }
 
     func testRegularChecksWakeAndRetryKeepOriginalDeadline() {

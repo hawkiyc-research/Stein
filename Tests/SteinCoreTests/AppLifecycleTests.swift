@@ -58,7 +58,7 @@ final class AppLifecycleTests: XCTestCase {
     }
 
     func testInstalledAppVerificationDoesNotLaunchAnything() async throws {
-        guard ProcessInfo.processInfo.environment["STEIN_LOCAL_CHECK"] == "1" else { throw XCTSkip("Opt-in signature check") }
+        guard ProcessInfo.processInfo.environment["STEIN_TEST_LOCAL_DOCKER"] == "1" else { throw XCTSkip("Opt-in signature check") }
         let path = "/Applications/Docker.app"
         let app = AppInstance(pid:123,started:nil,path:path,identifier:"com.docker.docker",
                               executable:path + "/Contents/MacOS/com.docker.backend")

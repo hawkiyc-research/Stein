@@ -14,15 +14,18 @@ private actor Store: UpgradeService {
     let timeout: String?
     let touch: Bool
     let partial: Bool
-    init(timeout: String? = nil, touch: Bool = true, partial: Bool = false) {
+    let manual: String?
+    init(timeout: String? = nil, touch: Bool = true, partial: Bool = false, manual: String? = nil) {
+        self.manual = manual
         self.timeout = timeout; self.touch = touch; self.partial = partial
     }
     func markInstalled(_ ids: Set<String>) { done.formUnion(ids) }
     func read() -> [Item] {
         all.map { done.contains($0.id) ? Item(token:$0.token,version:"2",dependencies:$0.dependencies) : $0 }
     }
-    func preview(_ update: Update, installed: [Item]) -> Plan {
-        Plan(root: update, dependencies: touch && !done.contains(f.id) && [a,b].contains(update.item) ? [Update(f,"2")] : [])
+    func preview(_ update: Update, installed: [Item]) throws -> Plan {
+        if manual == update.id { throw AdministratorRequired() }
+        return Plan(root: update, dependencies: touch && !done.contains(f.id) && [a,b].contains(update.item) ? [Update(f,"2")] : [])
     }
     func apply(_ target: Update) throws {
         attempted.append(target.id)
@@ -153,6 +156,21 @@ final class UpgradeTests: XCTestCase {
             XCTAssertEqual(r.failures,[batch[0]])
             XCTAssertTrue(ui.restored.isEmpty)
         }
+    }
+
+    @MainActor func testSudoOnlyPlanKeepsItsAppOpenAndDoesNotOfferAutomaticRetry() async {
+        let ui = Operator()
+        let store = Store(manual:a.id)
+        let outcome = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(outcome.states[a.id],.manual)
+        XCTAssertTrue(outcome.needsAttention)
+        XCTAssertTrue(outcome.failures.isEmpty)
+        XCTAssertEqual(outcome.ids(.verified),[e.id])
+        XCTAssertEqual(outcome.states[b.id],.deferred)
+        XCTAssertEqual(outcome.states[f.id],.protected)
+        XCTAssertEqual(ui.quitCalls,0)
+        let attempts = await store.attempted
+        XCTAssertEqual(attempts,[e.id])
     }
 
     @MainActor func testRunningUncheckedAStopsBAndFButNotE() async {

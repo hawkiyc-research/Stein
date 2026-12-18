@@ -15,11 +15,12 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     public let paths: [String]
     public let bundleIDs: Set<String>
     public let pinned: Bool
+    let elevatedRemoval: Bool
 
     public init(prefix: String = "/opt/homebrew", kind: Kind = .formula, token: String,
                 tap: String? = nil, name: String? = nil, version: String, requested: Bool? = true,
                 dependencies: Set<String> = [], paths: [String] = [], bundleIDs: Set<String> = [],
-                pinned: Bool = false) {
+                pinned: Bool = false, elevatedRemoval: Bool = false) {
         self.prefix = prefix
         self.kind = kind
         self.token = token
@@ -31,6 +32,7 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
         self.paths = paths
         self.bundleIDs = bundleIDs
         self.pinned = pinned
+        self.elevatedRemoval = elevatedRemoval
     }
 
     public var id: String { [prefix, kind.rawValue, tap, token].joined(separator: "|") }

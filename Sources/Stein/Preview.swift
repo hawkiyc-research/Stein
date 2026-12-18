@@ -11,14 +11,17 @@ import SteinCore
             Update(Item(kind: $0.0 == "wget" || $0.0 == "git" ? .formula : .cask,
                         token:$0.0, name:$0.1, version:$0.2),$0.3)
         }
-        model.installed = list.map(\.item)
-        model.available = list
+        let privileged = Update(Item(kind:.cask,token:"fuse-t",version:"1.2.7",elevatedRemoval:true),"1.2.9")
+        model.installed = list.map(\.item) + [privileged.item]
+        model.available = [list[0],privileged] + list.dropFirst()
+        model.manualIDs = [privileged.id]
         model.checked = Set(list.prefix(2).map(\.id))
         model.preferences.confirm(model.installed,selection:model.checked)
         let directory = URL(fileURLWithPath:CommandLine.arguments.last!)
         Task {
             do {
                 try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+                guard model.selectable == Set(list.map(\.id)) else { throw SteinError("Manual update was selectable") }
                 // Check NSWindow delegate paths without registering, persisting or upgrading.
                 let executable = Bundle.main.executableURL!.resolvingSymlinksInPath().path
                 let probe = Item(token:"self",version:"0",paths:[executable])
@@ -54,7 +57,7 @@ import SteinCore
                 }
                 model.batch = .example([
                     (demo[0],.failed("Homebrew (1) · curl: (28) Operation timed out")),
-                    (demo[1],.verified), (demo[2],.verified), (list[2],.verified)
+                    (privileged,.manual), (demo[1],.verified), (demo[2],.verified), (list[2],.verified)
                 ], parents:[demo[2].id:[demo[1].item.name]])
                 for screen in [Screen.home,.picker,.selection,.reminder,.current,.progress] {
                     model.screen = screen

@@ -23,6 +23,8 @@ enum Screen: Equatable {
     @Published var installed: [Item] = []
     @Published var checked = Set<String>()
     @Published var available: [Update] = []
+    @Published var manualIDs = Set<String>()
+    var selectable: Set<String> { Set(available.map(\.id)).subtracting(manualIDs) }
     @Published var batch = BatchResult()
     @Published var warning = ""
     @Published var loginNotice = ""
@@ -137,7 +139,7 @@ enum Screen: Equatable {
         case .selection: postpone()
         case .reminder: finishReminder(.day)
         case .loading, .checking: pendingPicker = false; abortView = true; hide()
-        case .progress where !batch.failures.isEmpty: handleLater()
+        case .progress where batch.needsAttention: handleLater()
         case .error where loadingError: hide()
         default: hide()
         }
@@ -278,7 +280,8 @@ enum Screen: Equatable {
                 available = edited.visible(candidates, manual: manual, now: now)
                 if sleeping { needsWake = true; return }
                 if !available.isEmpty {
-                    checked = Set(available.map(\.id))
+                    manualIDs = scan.manual
+                    checked = selectable
                     present(.selection)
                 } else if manual {
                     present(warning.isEmpty ? .current : .error)
@@ -304,7 +307,7 @@ enum Screen: Equatable {
         if rendering { return }
         #endif
         guard !updating else { return }
-        let targets = retry ? batch.failures : available.filter { checked.contains($0.id) }
+        let targets = retry ? batch.failures : available.filter { checked.contains($0.id) && !manualIDs.contains($0.id) }
         guard !targets.isEmpty else { return }
         if !retry {
             var edited = preferences
@@ -326,13 +329,13 @@ enum Screen: Equatable {
                 var edited = preferences
                 outcome.saveDecisions(to: &edited, candidates: candidates, previous: previous)
                 guard save(edited) else { return }
-                if outcome.failures.isEmpty, outcome.ids(.verified).isEmpty, outcome.notices.isEmpty { hide() }
+                if !outcome.needsAttention, outcome.ids(.verified).isEmpty, outcome.notices.isEmpty { hide() }
             } catch { updating = false; showError(error) }
         }
     }
     func handleLater() {
         var edited = preferences
-        edited.deferUpdates(Set(batch.failures.map(\.id)), until:.day, candidates:candidates)
+        edited.deferUpdates(Set(batch.failures.map(\.id)).union(batch.ids(.manual)), until:.day, candidates:candidates)
         if save(edited) { hide() }
     }
     func progress(_ state: BatchResult) { batch = state }
