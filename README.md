@@ -32,15 +32,21 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 ### 關閉與重開 App
 
 - 更新前，請先儲存所有視窗的工作，確認資料庫連線、遠端工作及容器可以中斷。單一 App 的多個視窗可能一起關閉。Stein 不擷取文件內容、視窗標題、登入資訊或啟動參數。分頁、專案、連線與尚未儲存的內容能否復原，取決於 App 和 [macOS 的視窗設定](https://support.apple.com/zh-tw/102318)。
-- 同一 App 有多個獨立執行實例，或等待期間實例身分改變時，Stein 保留工作階段，延後受影響的更新 24 小時。內嵌的輔助程序不另算一份 App。若只剩背景程序，請先自行正常結束，再按「重新檢查」。
+- 確認視窗會顯示主實例和輔助程式的數量。同一份 App 的多個主實例共用一次確認和 60 秒期限。若偵測到新主實例，Stein 會停止發出後續退出要求，延後受影響的更新 24 小時。已送出的要求仍由目標 App 處理。
+- Stein 先等待主程式帶走子程序，再請已確認歸屬的輔助程式正常退出。辨識時會比對安裝位置、簽章和程序身分。若主程式已退出，仍有程序尚未結束，錯誤會列出剩餘程序的名稱和 PID。可用「活動監視器」查找。Stein 不會強制結束工作。
+- 若在 Homebrew 管理路徑、執行中程式及 macOS 已登錄的 App 中發現相同 Bundle ID 的不同安裝，Stein 會列出路徑並停止該項更新。已失效的登錄和指向同一份 App 的符號連結不算重複。未登錄且未執行的副本可能無法偵測。
 - 取得同意後，Stein 透過 [Docker Desktop 的停止指令](https://docs.docker.com/reference/cli/docker/desktop/stop/)要求正常退出，並在同一個 60 秒期限內核對程序。若仍在執行，先確認容器工作可以中斷，再從 Docker Desktop 正常退出。重開 Desktop 後，容器是否重新執行取決於其[重新啟動原則](https://docs.docker.com/engine/containers/start-containers-automatically/)。
-- 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。更新成功時核對路徑、身分、簽章與開發者。失敗或延後時，還要確認原版本和簽章雜湊相同。無法驗證時顯示原因。重開失敗不會重新安裝已更新的項目。
+- 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App，每份最多一次。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。更新成功時核對路徑、身分、簽章與開發者。失敗或延後時，還要確認原版本和簽章雜湊相同。無法驗證時顯示原因。重開失敗不會重新安裝已更新的項目。
 
 ### 需要 sudo 權限的項目
 
-這些項目仍可監控。已知需要 sudo 時，更新清單以鎖頭和可複製的指令標示，「全選」會略過該項。Stein 不會代開終端機、蒐集密碼或自行提升權限。若安裝期間才發現需求，進度頁會標示「需要 sudo 權限」，自動重試會略過它。
+在完整封裝的 Stein 中，已知需要管理員授權的項目會顯示提示，仍可勾選。只有確認更新後，Homebrew 才能透過 [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) 讓 sudo 開啟隨附的 SteinAskPass 視窗。請確認顯示的套件和預期的更新相符。密碼預設遮蔽，按住「按住顯示」可查看，放開即隱藏。背景檢查和相依預覽不要求密碼。
 
-等 Stein 的更新完成後，請自行開啟「終端機」，確認可中斷相關工作，執行該項顯示的指令。以 fuse-t 為例，執行 `brew upgrade --cask fuse-t`，由 Homebrew 在需要的步驟要求授權。請勿在整條 brew 指令前加上 sudo。[Homebrew 權限說明](https://docs.brew.sh/FAQ#why-does-homebrew-say-sudo-is-bad)
+**使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。** 取消會把該項延後 24 小時。Stein 等待 Homebrew 結束後重新查核安裝紀錄。取消不保證回復原狀，若有警告請檢查安裝。
+
+密碼由獨立工具直接交給 sudo。Stein 主程式只接收授權工具的狀態。工具不把密碼寫到檔案、偏好設定、命令列、環境變數或日誌。送出後會清除傳送緩衝區並結束。輸入元件與作業系統可能保有短暫副本。
+
+授權工具不存在、無法驗證或系統停用 sudo 時，Stein 保留手動更新指引。等 Stein 的更新完成後，請自行開啟「終端機」，確認可中斷相關工作，執行該項顯示的指令。以 fuse-t 為例，執行 `brew upgrade --cask fuse-t`，由 Homebrew 在需要的步驟要求授權。請勿在整條 brew 指令前加上 sudo。[Homebrew 權限說明](https://docs.brew.sh/FAQ#why-does-homebrew-say-sudo-is-bad)
 
 完成後可從 Stein 主視窗重新「檢查更新」。
 
@@ -48,7 +54,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 - 監控清單和提醒儲存在 `~/Library/Application Support/Stein/monitoring.json`。查詢會連線到 Homebrew、已設定的 Tap 和必要的上游來源。沒有固定版本的 Cask 可能需要下載檔案比對，未提供可比較的版本時無法只靠該項判定「下一版本」。
 - 進程辨識使用可讀取的執行檔路徑、App 識別碼和 Homebrew 安裝收據。由其他直譯器啟動的工作、外部程式動態載入的函式庫及部分受限制的服務可能無法辨識。更新期間請避免在其他地方同時操作 Homebrew。
-- 預覽依照 Homebrew 的輸出格式解析，無法確認範圍時會停止該項。需要互動式終端機或額外權限的安裝可能失敗。Stein 不代收密碼或解除版本鎖定。安裝腳本仍由各套件的發佈者提供。
+- 預覽依照 Homebrew 的輸出格式解析，無法確認範圍時會停止該項。需要互動式終端機或額外權限的安裝可能失敗。Stein 不會解除版本鎖定。安裝腳本仍由各套件的發佈者提供。
 - 本機封裝預設使用臨時簽章，未經 Apple 公證。是否允許登入服務由 macOS 決定。從系統設定停用服務可阻止下次登入啟動。可在前景用 ⌘Q 結束，升級期間會等工作完成後才允許結束。
 
 ### 從原始碼建置
@@ -56,6 +62,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 使用具備 macOS SDK、Swift 5.9 以上和 `iconutil` 的 Xcode 開發工具。專案不需要第三方 Swift 套件。
 
 ```sh
+swift build
 swift test
 bash Scripts/package.sh
 ```
@@ -69,7 +76,7 @@ STEIN_LOCAL_CHECK=1 swift test
 .build/debug/Stein --render-examples -AppleLanguages '(zh-Hant)' .build/Previews/zh-Hant
 ```
 
-在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證兩個實例與單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章與停止工具，不會啟停 Docker。
+在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證多實例、內嵌與同目錄的輔助程式、拒絕退出、途中新增實例和單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章、停止工具與執行中實例的分組，不會啟停 Docker。
 
 請參閱[產品需求與驗收規格](Design/BrewBell-requirements.md)及[介面設計](Design/Stein-interface.md)。
 
@@ -107,15 +114,21 @@ Stein uses the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources w
 ### Quitting and reopening apps
 
 - Save work in every window and check active database connections, remote jobs and containers before approving a quit. Multiple windows in one app can close together. Stein does not capture documents, window titles, credentials or launch arguments. The app and [macOS window settings](https://support.apple.com/102318) determine what returns, including tabs, projects, connections and unsaved work.
-- If multiple instances are active or the approved instance changes, Stein leaves the sessions alone and defers affected updates for 24 hours. Embedded helpers are checked for exit separately. If only background processes remain, stop them normally and click Check Again.
+- The prompt counts main instances and helper apps. All main instances of a single installation share one approval and a 60-second deadline. A new main instance stops further quit requests and defers affected upgrades for 24 hours. The target app controls requests already sent.
+- Stein gives the main app time to stop its children before requesting normal exits from verified helpers. It checks locations, signatures and process identities. If the main app exits first, the error lists remaining process names and PIDs for lookup in Activity Monitor. Stein never forces a quit.
+- Stein compares Homebrew paths, running apps and macOS application registrations. Different installations with the same bundle ID block the affected upgrade and display the paths. Stale registrations and symlinks to the same app do not count. A closed, unregistered copy may escape detection.
 - With approval, Stein uses the [Docker Desktop stop command](https://docs.docker.com/reference/cli/docker/desktop/stop/) and checks for remaining processes within the same 60-second deadline. If processes remain, confirm that containers can be interrupted before quitting Desktop normally. Containers follow their own [restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/) when Desktop reopens.
-- After the batch, Stein reopens only apps it asked to quit and verified had exited. It skips apps that were initially closed or have already reopened. Successful updates require matching identity, location and publisher with a valid signature. Failed or deferred updates also require the original version and code directory hash. Unverified apps stay closed with a notice. A launch warning never triggers another installation.
+- After the batch, Stein reopens only apps it asked to quit and verified had exited, once per installation. It skips apps that were initially closed or have already reopened. Successful updates require matching identity, location and publisher with a valid signature. Failed or deferred updates also require the original version and code directory hash. Unverified apps stay closed with a notice. A launch warning never triggers another installation.
 
 ### Updates requiring sudo
 
-Monitoring remains available. A lock and a selectable command identify known manual updates. Select All excludes them. Stein never opens a terminal, collects passwords or elevates its own privileges. If an installer reveals a requirement later, progress shows Requires sudo and automatic retry skips it.
+In the packaged app, known updates requiring administrator privileges remain selectable and carry a warning. After you approve an upgrade, Homebrew can use [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) to let sudo invoke the bundled SteinAskPass window. Check that the package matches the intended update. Hold the reveal button to see the masked password. Background checks and previews cannot request a password.
 
-Wait for Stein to finish and confirm that any related work can be interrupted. Open Terminal and run the displayed command, for example `brew upgrade --cask fuse-t`. Let Homebrew request authorization for the steps that require it. Avoid adding sudo before brew. See [Homebrew’s explanation of privileges](https://docs.brew.sh/FAQ#why-does-homebrew-say-sudo-is-bad).
+**If you cancel authorization, Homebrew may already have started removing the previous version or installing dependencies.** Stein defers the item for 24 hours and rechecks receipts once Homebrew exits. Cancellation does not guarantee rollback. Review any installation warning.
+
+The standalone tool sends input directly to sudo. The Stein app observes only helper status. The tool keeps passwords out of files, preferences, arguments, environment variables and logs. It wipes the transmission buffer and exits. The input control and operating system may hold temporary copies.
+
+Manual instructions remain available when the helper is missing, cannot be verified or sudo is disabled. Wait for Stein to finish and confirm that any related work can be interrupted. Open Terminal and run the displayed command, for example `brew upgrade --cask fuse-t`. Let Homebrew request authorization for the steps that require it. Avoid adding sudo before brew. See [Homebrew’s explanation of privileges](https://docs.brew.sh/FAQ#why-does-homebrew-say-sudo-is-bad).
 
 Use Check for Updates from the Stein home window to refresh the results after the manual upgrade.
 
@@ -123,7 +136,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 
 - Monitoring and reminder state lives in `~/Library/Application Support/Stein/monitoring.json`. Checks can contact Homebrew, configured taps and upstream sources. Unversioned casks may require downloads to compare content. Without a comparable version, an item cannot trigger the next-version reminder on its own.
 - Process detection relies on readable executable paths, app identifiers and Homebrew receipts. Interpreter-hosted jobs, dynamically loaded libraries in external software and some restricted services may escape detection. Avoid concurrent Homebrew changes during updates.
-- Preview parsing depends on Homebrew output. Unclear plans stop the affected operation. Installers requiring an interactive terminal or additional privileges can fail. Stein never collects passwords or removes pins. Package publishers control installer scripts.
+- Preview parsing depends on Homebrew output. Unclear plans stop the affected operation. Installers requiring an interactive terminal or additional privileges can fail. Stein preserves pins. Package publishers control installer scripts.
 - The local build uses an ad hoc signature by default and has no Apple notarization. macOS controls login agent approval. Disable background execution in System Settings to stop launching at login. Use ⌘Q in the foreground to exit once upgrades have finished.
 
 ### Build from source
@@ -131,6 +144,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 Use Xcode developer tools with the macOS SDK, Swift 5.9 or later and `iconutil`. No third-party Swift packages are required.
 
 ```sh
+swift build
 swift test
 bash Scripts/package.sh
 ```
@@ -144,6 +158,6 @@ STEIN_LOCAL_CHECK=1 swift test
 .build/debug/Stein --render-examples -AppleLanguages '(en)' .build/Previews/en
 ```
 
-On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and exercises two real instances and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature and stop tool without starting or stopping Docker.
+On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and tests multiple instances, embedded and adjacent helpers, refusal, new launches during shutdown and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature, stop tool and active instance grouping without starting or stopping Docker.
 
 See the [requirements and acceptance criteria](Design/BrewBell-requirements.md) and [interface design](Design/Stein-interface.md).

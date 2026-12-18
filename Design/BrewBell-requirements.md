@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.2.0**
+**2026-12-18 · 0.3.0**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -64,7 +64,9 @@
 
 **清單分組建議。** 選擇頁可按 Cask、直接安裝的 Formula、相依套件分組，讓使用者在同一份清單中選擇。分組只影響顯示，不推定使用者已同意更新。
 
-**原生介面。** Stein 使用原生 GUI，不會開啟終端機、代收密碼或提升自身權限。檢查已安裝的移除規則與新版安裝需求。需要 sudo 的項目仍可監控，更新清單以鎖頭、原因和可複製的單項指令呈現。使用者自行在終端機執行 brew，由 Homebrew 在需要時要求授權。若執行期間才辨識出需求，在進度頁顯示相同指引。
+**原生授權。** Stein 只對使用者核准的實際升級設定 [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment)。主程式與 Homebrew 維持一般使用者權限，背景查詢和預覽禁用 sudo。授權工具無法使用時保留單項手動更新指引。
+
+獨立工具應核對呼叫來源與輸出管道，顯示目標套件、遮蔽的密碼欄、「按住顯示」、右下「取消」和「確認」。輸入欄上方固定顯示「使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。」工具只透過 sudo 建立的管道傳回密碼，不寫入檔案或日誌。傳送緩衝區用完即清除。主程式只接收狀態。
 
 ### 3. 更新與提醒視窗
 
@@ -104,7 +106,8 @@
 #### 多個工作階段與重開
 
 - 單一 App 實例有多個視窗、專案或連線時，關閉前提醒使用者保存工作。由 App 自行還原工作階段。禁止重播命令、啟動參數與連線資訊。
-- 多個獨立實例、相同識別碼的其他安裝或確認期間變更的實例都要保留。延後受影響的更新 24 小時，保護共用相依套件。內嵌輔助程序仍須退出，不當成另一份可重開的 App。
+- 同一份 App 的所有主實例合併成一次確認，顯示實例與輔助程式數，逐一要求正常退出。比對 PID、啟動時間、實際路徑和識別碼。出現新主實例時，停止後續關閉要求，延後相關升級 24 小時並保護共用相依套件。已送出的要求無法撤回。
+- 先等主程式結束子程序，再核對輔助程式的路徑、簽章與歸屬。名稱只用於辨認候選。若主程式已退出但子程序未結束，列出其名稱和 PID。內嵌輔助程式不單獨重開。每份主程式整批結束後最多重開一次。
 - Docker Desktop 在使用者同意後，以經簽章驗證的內建停止工具正常退出。提醒本機容器可能中斷，命令與退出查核共用 60 秒，不強制停止。
 - 本批所有更新處理完畢後，僅重開 Stein 要求且確認已退出的 App。成功升級須核對已驗證的安裝、路徑、識別碼與簽章身分。失敗與延後時只允許完整、未改變的原版。已在執行的 App 不再啟動。重開警告與更新失敗分開記錄，禁止因重開失敗重裝成功項目。
 
@@ -163,8 +166,11 @@
 | 本批更新全部驗證成功後，在「更新進度」按「確定」 | 直接退回背景、隱藏 Dock 圖示，不再開啟完成視窗 |
 | 前景檢查無更新，在結果視窗按「確定」 | 退回背景、隱藏 Dock 圖示。相同結果在背景檢查時不彈窗 |
 | 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
-| 一般更新失敗，同批另有需 sudo 的項目 | 僅一般失敗可重試。需 sudo 的項目顯示可複製指令，維持「確定」反灰，提供「稍後處理」 |
-| 同時執行兩個相同 App 的實例 | 兩個都保留。剩單一實例時可經同意正常關閉，整批結束後重開一次 |
+| 需要 sudo 的更新 | 完整封裝可勾選。實際升級需要授權時，由 sudo 開啟獨立視窗。無工具時顯示手動指令 |
+| 取消授權 | 24 小時後提醒該項。重新讀取安裝紀錄，已變動的相依套件重新驗證，不承諾回滾 |
+| 同時執行兩個相同 App 的實例 | 確認一次，正常結束兩個實例後更新。整批結束後只重開一次 |
+| 主程式已關閉但 abc_helper_1.app 拒絕退出 | 標示主程式已退出並列出仍在執行的名稱及 PID。保護受影響的共用套件 |
+| 同一 Bundle ID 的多份安裝 | 停止該項更新，保留所有副本並列出路徑 |
 | 關閉後更新失敗或被延後 | 驗證原版完整時重開。檔案缺損、簽章或版本改變時保留警告，不執行 |
 | A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 背景查詢完成，保持安靜 |
 | A 升到 0.0.4，B、C 也仍未更新 | 列 A、B、C |
@@ -184,7 +190,7 @@
 - [無固定版本的 Cask](https://docs.brew.sh/Cask-Cookbook) 可能要下載檔案比對，增加流量。顯示「最新版本號未提供」，有可靠內容指紋才用於下一版本提醒。遇到無可靠版本或指紋時，建議標明無法判斷，避免反覆彈窗或宣稱已是最新版。
 - 套件被鎖定、停用、來源失聯或需要新授權時，保留狀態並解釋原因。CLI 失敗、離線及部分來源失敗不可宣稱「沒有更新」。建議背景採有上限的延遲重試，手動檢查顯示原因。
 - 以 [Homebrew 指令手冊](https://docs.brew.sh/Manpage)所列的 `brew upgrade --dry-run` 預覽，利用本機收據追蹤正在執行的項目及其直接與間接相依關係。對 Cask 加查 `brew deps --cask --missing`，比對實際連結，對缺少的 Formula 以 `brew install --dry-run` 查核其他可能異動。驗證通過後才執行指定目標的升級。計畫無法解析或範圍改變就暫停受影響項目。
-- App 目錄已有多份同名程式時，以 Homebrew 管理路徑核對目標。歸屬不明就暫停該項。升級後核對安裝紀錄、實際 App 路徑與可取得的版本，避免把其他副本誤判為成功。保留其他來源的副本與使用者設定。
+- 核對 Homebrew、執行中程式與 macOS 登錄的 App 路徑。相同識別碼的不同實體安裝會阻止該項升級，忽略已失效登錄與同一檔案的別名。升級後核對收據、實際路徑及版本，保留使用者設定。
 
 **macOS 行為。** 以原生 Swift、AppKit、SwiftUI 與 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 處理背景工作與前景視窗。使用者層級的背景服務會在[登入](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29)後運行，系統授權由使用者控制。透過[喚醒事件](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification)和持久化提醒處理睡眠或關機錯過的時間。鎖定期間避免顯示視窗。macOS [保留前景焦點決定權](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation)，無法取得時建議顯示 Dock 圖示並請求注意。
 
@@ -261,7 +267,9 @@ The **monitoring list** controls which installed items can trigger checks and re
 
 **Suggested grouping.** Separate casks, requested formulae and dependencies. Grouping affects display only and grants no permission to upgrade.
 
-**Native interface.** Stein uses native windows and never opens a terminal, collects credentials or elevates itself. Check installed removal rules and incoming installation requirements. Keep monitoring available for upgrades requiring sudo. Display a lock, an explanation and a selectable single-target command. Users run brew in Terminal and respond to Homebrew’s authorization prompt. Provide the same guidance if installation reveals the requirement later.
+**Native authorization.** Set [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) only for actual upgrades approved by the user. Keep Stein and Homebrew unprivileged. Disable sudo for background checks and previews. Retain manual instructions when the tool is unavailable.
+
+The standalone helper verifies its caller and output channel. Display the target, a secure field, Hold to show, and the Cancel and Confirm buttons at bottom right. Show “If you cancel authorization, Homebrew may already have started removing the previous version or installing dependencies.” above the field. Send input directly through the pipe created by sudo. Keep it out of files and logs and wipe the transmission buffer. Only status reaches the app.
 
 ### 3. Update and reminder windows
 
@@ -301,7 +309,8 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 #### Multiple sessions and relaunch
 
 - Warn before quitting a single instance with multiple windows, projects or connections. The app handles restoration. Never replay commands, original arguments or connection details.
-- Preserve independent instances, alternate installations with the same identity, and instances changed since approval. Defer affected updates for 24 hours and protect shared dependencies. Embedded helpers must exit and are never launched as separate apps.
+- Group the main instances of one installation in one prompt. Count instances and helpers. Request normal exits individually. Compare PID, start time, path and identity. A new main instance stops further quit requests, defers affected upgrades for 24 hours and protects shared dependencies. Requests already sent cannot be withdrawn.
+- Let the main app stop its children first. Verify helper paths, signatures and ownership before requesting a normal quit. Use names only for discovery. Report remaining names and PIDs separately when the main app has exited. Reopen each main app at most once after the batch, never individual helpers.
 - With approval, stop Docker Desktop using its verified bundled tool. Warn about local container interruption. The command and exit verification share one 60-second deadline without force.
 - When the batch ends, only reopen apps Stein requested and confirmed had exited. For upgraded apps, verify the installation, path, identity and signing continuity. After failure or deferral, require an intact unchanged original. Avoid duplicate launches. Separate launch warnings from upgrade failures so completed installations are never repeated for a launch warning.
 
@@ -360,8 +369,11 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Click OK in update progress after all upgrades in the batch are verified | Return to the background and hide the Dock icon without opening a separate completion window |
 | Click OK after a foreground check finds no updates | Return to the background and hide the Dock icon. The same result during a background check opens no window |
 | Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
-| A regular failure and a sudo requirement in one batch | Only the regular failure offers retry. Show a selectable command for manual updates, disable OK and offer Handle Later |
-| Two independent instances of one app | Preserve both. Once only one remains, allow an approved normal quit and reopen it once at the end of the batch |
+| Upgrade requiring sudo | Keep selectable in a verified bundle. Let sudo open the helper if needed during the upgrade. Offer manual instructions without a usable helper |
+| Cancel authorization | Defer the item for 24 hours. Read receipts and verify changed dependencies again. Do not promise rollback |
+| Two independent instances of one installation | Approve once, close both normally, upgrade and reopen once after the batch |
+| The main app exits but abc_helper_1.app refuses | State that the main app exited, list remaining names and PIDs, and protect shared dependencies |
+| Multiple installations of one bundle ID | Block the affected upgrade, list the paths and preserve all copies |
 | Upgrade fails or gets deferred after quit | Reopen an intact original. Show a warning without launching on missing files, a changed signature or a different version |
 | Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Run the check silently |
 | A reaches 0.0.4 and B and C remain outdated | Show A, B and C |
@@ -381,7 +393,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 - [Unversioned casks](https://docs.brew.sh/Cask-Cookbook) may require downloading a file for comparison. Label a missing version as “Version unavailable”. Use a reliable content fingerprint when possible. If neither is available, indicate that detection is inconclusive to avoid repeated prompts or a false all-clear.
 - Surface pins, disabled packages, unavailable sources and authorization requirements. Offline checks, command failures and partial results must never produce a false all-clear. Use bounded retries for background failures and show reasons during manual checks.
 - Use `brew upgrade --dry-run` from the [Homebrew manual](https://docs.brew.sh/Manpage) and traverse local receipts for direct and transitive dependencies of running consumers. For casks, cross-check `brew deps --cask --missing` against linked installations. Preview missing formulae with `brew install --dry-run` to identify potential additional changes. Upgrade explicit targets only after checks. Stop affected plans if scope changes or cannot be parsed.
-- Identify the Homebrew-managed app by path when duplicates exist. Pause on ambiguous ownership. Verify the receipt, path and available version after upgrading, preserving unrelated copies and user settings.
+- Compare the Homebrew paths, running apps and macOS registrations. Distinct installations of one bundle ID block that upgrade. Ignore stale registrations and aliases of the same file. Verify receipt, path and version after upgrading and preserve user settings.
 
 **macOS behavior.** Use native Swift, AppKit, SwiftUI and [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) for the UI and background work. User-level services run after [login](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29) subject to approval. Combine persisted deadlines with [wake events](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification) to recover missed work. Avoid displaying over a locked screen. [macOS controls activation](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation). If focus is unavailable, show the Dock icon and request attention.
 
