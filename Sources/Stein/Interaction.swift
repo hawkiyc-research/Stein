@@ -66,7 +66,11 @@ enum ProcessTable {
             if pid == getpid() { seenSelf = true }
             let path = String(cString:buffer)
             if path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/") { continue }
-            visit(pid,path)
+            // Darwin may report /private/var where Foundation returns /var for the same file.
+            // Resolve private paths the same way as the inventory and NSRunningApplication.
+            let comparable = path.hasPrefix("/private/")
+                ? URL(fileURLWithPath:path).resolvingSymlinksInPath().path : path
+            visit(pid,comparable)
         }
         guard seenSelf else { throw SteinError(tr("無法查核程式路徑","Cannot verify executable paths")) }
     }
