@@ -1,10 +1,22 @@
 # BrewBell · 產品需求與驗收草案
 
-**2026-12-18 · 需求討論中**
+**2026-12-18 · 核心操作流程已確認，待確認實作方案**
 
 本文記錄預期行為與待確認的建議。尚未實作、安裝或註冊背景服務。英文版接在中文版之後。
 
 ## 繁體中文
+
+### 第一版決策摘要
+
+| 主題 | 決策與理由 |
+| --- | --- |
+| 問題與使用者 | 用 Homebrew 管理 Mac 的使用者可能很少開啟某些 App，容易錯過更新。開發工具與函式庫則可能需要維持特定版本。 |
+| 核心價值 | 使用者決定長期監控哪些項目，再逐批選擇要升級的項目。BrewBell 在背景查詢，透過 Homebrew 處理已同意的升級，減少手動下載安裝檔的操作。 |
+| 第一版範圍 | 繁中與英文原生視窗、首次設定、新安裝詢問、手動與背景檢查、延後提醒、相依套件明細與授權、確認程式退出、更新進度、結果驗證與失敗重試。 |
+| 排除方案 | 全量自動升級會影響刻意保留的開發環境。跨套件管理器更新、手動覆蓋同名 App 與自行架設推播服務均超出第一版範圍。 |
+| 限制與風險 | 依賴本機 Homebrew、可用的套件來源與 macOS 背景執行權限。相依範圍可能改變，程式也可能無法安全結束。建議暫停受影響的更新並說明原因，保留其他可安全執行的項目。 |
+| 驗收重點 | 在監控清單確認零項會停查。在更新清單未勾選任何項目時，「更新」反灰。已監控的必要相依套件只列明細，未監控的須先同意。更新完成、前景查無更新與跳過全部三條流程均按第 3 節規則退回背景並隱藏 Dock 圖示。 |
+| 建議實作順序 | 先用唯讀查詢驗證清單與版本，再驗證介面、提醒與選擇保存，接著在隔離環境測試升級，最後驗證登入、喚醒與錯誤復原。第 5 節的每 6 小時檢查一次仍為建議值。 |
 
 ### 1. 使用情境與範圍
 
@@ -61,9 +73,11 @@
 | 背景 | 在「系統設定」的背景活動清單可辨認 BrewBell。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
 | 開機與喚醒 | 遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
 | 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列有勾選框、名稱、最新可用版本。左下「全選」「全不選」，右下「取消」「更新」。 |
-| 取消 | 取消或按選擇視窗紅色關閉鈕都關閉清單，再開提醒視窗。沒有選取任何項目時，建議「更新」反灰，使用者可按「取消」設定提醒。 |
+| 「更新」按鈕 | 沒有勾選任何項目時，「更新」立即反灰且不能送出。按「全不選」或手動取消最後一項勾選都適用。重新勾選至少一項才恢復可按。僅取消勾選不會關閉視窗或開啟提醒。 |
+| 取消 | 「取消」在零項勾選時仍可按。按「取消」或選擇視窗的紅色關閉鈕會關閉清單，再開提醒視窗。 |
 | 提醒 | 使用下拉選單與右下角「確定」。按確定儲存選擇。按紅色關閉鈕一律套用 24 小時，即使下拉選單曾改成別的選項。退回背景，隱藏 Dock 圖示。 |
-| 部分更新 | 本批未勾選且未連帶更新的監控項目自動延後 24 小時。已監控的必要相依套件隨本批更新並顯示明細，即使本次未勾選，也無須二次確認。 |
+| 部分更新 | 本批未勾選且未連帶更新的監控項目自動延後 24 小時。 |
+| 已監控的必要相依套件 | 若更新 A 必須一併升級已監控的 B，在升級明細列出「更新 A 將一併升級 B」。即使本次未單獨勾選 B，也隨 A 升級，不再要求確認相依套件。 |
 | 未監控的必要相依套件 | 升級 A 必須連帶升級未監控的 B 時，先列出 A 與 B 的關係、B 的已裝版本及目標版本。取得明確同意後才一起升級。同意只限本次，B 維持未監控。拒絕或關閉視窗均不改動 B，略過 A 及其他需要該異動的項目，無關項目可繼續。 |
 | 相依決定順序 | 在要求關閉程式和執行升級前確認相依範圍。多個項目共用相同的 B 升級時合併說明。若版本或相依範圍改變，重新評估，原同意不涵蓋新增異動。略過的項目不列為成功。若全部略過，回到提醒流程，不執行升級。 |
 | 正在執行 | 使用者按「更新」後關閉選擇頁，顯示逐項進度。先完成相依決定，再查核仍要更新的前景、背景程式及相關服務。每個需處理的目標詢問「稍後提醒」或「關閉 App」。詢問視窗位於 BrewBell 其他視窗之上，後出現的在最上層。 |
@@ -107,8 +121,11 @@
 | A、B、C 等待下一版本時發現新安裝的 D | 先詢問 D。選擇監控且 D 有更新時列 A、B、C、D。若 D 尚無更新，單純加入監控不解除等待 |
 | A 必須升級未監控的 B，使用者同意 | 列出 B 的異動後，本次更新 A 和 B。B 的長期監控狀態不變 |
 | A 和 C 都需要未監控的 B，E 與 B 無關，使用者拒絕 | B 不變，A 和 C 標示略過，不為它們關閉程式。E 可繼續。若沒有可執行項目，則不啟動升級 |
-| A 需要已監控的 B，B 在本次清單未勾選 | 依必要相依規則列明 B 並一起更新，無須再次確認 |
+| 勾選 A，未勾選已監控的 B、C，只有 B 是 A 必須升級的相依套件 | 列出 A 將一併升級 B，不再詢問相依授權。A、B 一起更新，C 延後 24 小時 |
 | 監控 A、B、C，但未監控的 D 出現新版本 | D 不觸發「下一版本」提醒，也不以獨立更新項目出現在清單 |
+| 在「選擇更新」按「全不選」或取消最後一個勾選 | 「更新」立即反灰，按 Return 也不能送出。視窗保留，「取消」仍可用。重新勾選一項後「更新」恢復可按，原監控清單不變 |
+| 本批更新全部驗證成功後，在「更新進度」按「確定」 | 直接退回背景、隱藏 Dock 圖示，不再開啟完成視窗 |
+| 前景檢查無更新，在結果視窗按「確定」 | 退回背景、隱藏 Dock 圖示。相同結果在背景檢查時不彈窗 |
 | 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
 | 任一已監控項目更新時失敗 | 不開啟終端機。顯示可讀的錯誤與重試選項，成功後才可按「確定」 |
 | A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 背景查詢完成，保持安靜 |
@@ -142,11 +159,23 @@
 3. 在隔離環境驗證未監控相依的同意與拒絕、共用相依、正常關閉、拒絕退出、背景程式、服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
-**進入實作前**請確認建議的檢查頻率、無法安全結束程序時的延後策略及上述範圍。
+**實作前待確認的建議**為清醒期間每 6 小時例行檢查一次，以及程式無法安全退出時延後受影響的更新、繼續其他獨立項目。
 
 ---
 
 ## English
+
+### First release decision summary
+
+| Topic | Decision and rationale |
+| --- | --- |
+| Problem and audience | Mac users managing software with Homebrew can miss updates for rarely opened apps. Development tools and libraries may need to stay at specific versions. |
+| Core value | Users choose what to monitor over time and what to upgrade in each batch. BrewBell checks in the background and uses Homebrew for approved upgrades, reducing manual installer downloads. |
+| First release scope | Native Traditional Chinese and English windows, initial setup, prompts for new installations, manual and background checks, reminders, dependency details and consent, verified app exit, progress, result verification and retries. |
+| Excluded approaches | Unattended bulk upgrades can disrupt development environments. Cross-manager updates, manually overwriting apps with matching names and operating a push service are outside the first release. |
+| Constraints and risks | BrewBell relies on a local Homebrew installation, accessible package sources and macOS background permissions. Dependencies may change and processes may refuse to exit safely. The proposed response is to defer affected updates, explain why and continue independent work. |
+| Acceptance criteria | Confirming an empty monitoring list suspends checks. An empty update selection cannot be submitted. List required monitored dependencies and obtain consent for unmonitored ones. After success, a foreground check with no updates or skipping all updates, return to the background and hide the Dock icon as specified in section 3. |
+| Proposed implementation order | Validate inventory and versions with read-only checks, then windows, reminders and persistence. Test upgrades in isolation before checking login, wake and recovery. The six-hour interval in section 5 remains a proposal. |
 
 ### 1. Purpose and scope
 
@@ -203,9 +232,11 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Background | BrewBell is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
 | Startup and wake | Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
 | Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Include a checkbox, name and available version per item. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
-| Cancel | Cancel and the red window close control both dismiss selection and open the reminder dialog. Proposed behavior when nothing is selected is to disable Update and keep Cancel available. |
+| Update button | Disable Update immediately when no items are checked, whether the user clicks Deselect All or clears the last checkbox. Prevent submission until at least one item is checked again. Clearing the selection alone keeps the window open without showing a reminder. |
+| Cancel | Cancel remains available with zero items checked. Cancel and the red window close control both dismiss selection and open the reminder dialog. |
 | Reminder | Show a dropdown with OK at bottom right. OK saves the selection. Closing with the red button always uses 24 hours, even if another option was highlighted. Return to the background and hide the Dock icon. |
-| Partial upgrades | Defer monitored items left unchecked and unchanged for 24 hours. List and include required monitored dependencies without a second confirmation, even if unchecked in this batch. |
+| Partial upgrades | Defer monitored items left unchecked and unchanged for 24 hours. |
+| Required monitored dependencies | If upgrading A requires upgrading monitored B, show “Updating A will also upgrade B” in the upgrade details. Include B even if unchecked in this batch, without a second dependency confirmation. |
 | Required unmonitored dependencies | When upgrading A requires upgrading unmonitored B, first show why A needs B and list B’s installed and target versions. Upgrade both only after explicit approval. Consent covers this batch only and B stays unmonitored. Declining or dismissing leaves B unchanged and skips A and any other items requiring that change. Independent items can proceed. |
 | Order of decisions | Resolve dependencies before requesting app termination or performing upgrades. Combine requests for the same B upgrade. Reassess any changes to versions or dependencies. Earlier consent cannot cover additional changes. Do not count skipped items as successes. If all items are skipped, return to the reminder flow without running an upgrade. |
 | Running software | Update closes selection and opens per-item progress. Resolve dependencies first, then check foreground and background apps and services for remaining targets. Show Remind Me Later and Quit App per affected target. Prompts stay above BrewBell’s own windows, newest on top. |
@@ -249,8 +280,11 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Detect newly installed D while A, B and C are deferred until the next version | Ask about D first. If accepted and outdated, show A, B, C and D. Adding a current D alone does not end the deferral |
 | A needs an upgrade of unmonitored B and the user agrees | Disclose B and upgrade A and B for this batch only. Keep B unmonitored |
 | A and C both need unmonitored B, E is independent and the user declines | Leave B unchanged. Mark A and C skipped without closing their processes. E may continue. If nothing remains, do not invoke an upgrade |
-| A needs monitored B, which is unchecked for this batch | List and upgrade B as required without an extra prompt |
+| Select A and leave monitored B and C unchecked. Only B must be upgraded for A | Show that updating A will also upgrade B without another dependency prompt. Upgrade A and B together and defer C for 24 hours |
 | Monitor A, B and C while unmonitored D gets an update | D cannot trigger a new-version reminder or appear as an independent update |
+| Click Deselect All or clear the last checkbox in update selection | Disable Update immediately and prevent submission with Return. Keep the window open and Cancel available. Checking an item enables Update again. Preserve the monitoring list |
+| Click OK in update progress after all upgrades in the batch are verified | Return to the background and hide the Dock icon without opening a separate completion window |
+| Click OK after a foreground check finds no updates | Return to the background and hide the Dock icon. The same result during a background check opens no window |
 | Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
 | Any monitored upgrade fails | Do not open a terminal. Present a readable error and retry options. Enable OK only after success |
 | Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Run the check silently |
@@ -284,4 +318,4 @@ The **monitoring list** controls which installed items can trigger checks and re
 3. In an isolated environment, test acceptance and rejection of unmonitored dependency upgrades, shared dependencies, graceful exit, refused exits, background apps, services, partial failure, retries and post-upgrade verification.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
-**Before implementation**, confirm the proposed interval, deferral behavior for processes that cannot safely exit and the intended scope.
+**Proposals for confirmation before implementation** include checking every six hours while awake and deferring only affected upgrades when a process cannot exit safely while allowing independent work to continue.
