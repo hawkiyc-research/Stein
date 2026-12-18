@@ -13,7 +13,10 @@ private actor Store: UpgradeService {
     var done = Set<String>()
     let timeout: String?
     let touch: Bool
-    init(timeout: String? = nil, touch: Bool = true) { self.timeout = timeout; self.touch = touch }
+    let partial: Bool
+    init(timeout: String? = nil, touch: Bool = true, partial: Bool = false) {
+        self.timeout = timeout; self.touch = touch; self.partial = partial
+    }
     func read() -> [Item] {
         all.map { done.contains($0.id) ? Item(token:$0.token,version:"2",dependencies:$0.dependencies) : $0 }
     }
@@ -22,7 +25,10 @@ private actor Store: UpgradeService {
     }
     func apply(_ target: Update) throws {
         attempted.append(target.id)
-        if timeout == target.id { throw SteinError("curl: (28) Homebrew operation timed out") }
+        if timeout == target.id {
+            if partial { done.insert(f.id) }
+            throw SteinError("curl: (28) Homebrew operation timed out")
+        }
         done.insert(target.id)
         if touch && [a,b].contains(target.item) { done.insert(f.id) }
     }
@@ -38,10 +44,12 @@ private actor Store: UpgradeService {
     var prompts = 0
     var exitResult = ExitOutcome.stopped
     var quitCalls = 0
+    var requiredAfterSkippingA: Set<String> = []
     func running(in installed: [Item]) async throws -> Set<String> { busy }
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool { asked += 1; return allowChanges }
-    func choices(for items: [Item]) async -> [String : ExitChoice] {
+    func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String : ExitChoice] {
         prompts += 1
+        requiredAfterSkippingA = needed([a.id])
         return Dictionary(uniqueKeysWithValues: items.map { ($0.id,later ? .later : .quit) })
     }
     func quit(_ item: Item) async -> ExitOutcome {
@@ -96,6 +104,33 @@ final class UpgradeTests: XCTestCase {
         XCTAssertEqual(r.ids(.verified),[b.id,f.id,e.id])
         let calls = await store.attempted
         XCTAssertEqual(calls,[a.id,b.id,e.id])
+    }
+    @MainActor func testClosedAFailsAfterFChanged() async {
+        let ui = Operator(), store = Store(timeout:a.id,partial:true)
+        let r = await Upgrade(service:store,ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(r.failures,[batch[0]])
+        XCTAssertEqual(r.ids(.verified),[b.id,e.id,f.id])
+        let attempts = await store.attempted
+        XCTAssertEqual(attempts,[a.id,b.id,e.id])
+    }
+    @MainActor func testWithdrawingQuitForAAlsoWithdrawsBOnly() async {
+        let ui = Operator()
+        ui.busy = [a.id,b.id,e.id]
+        _ = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.requiredAfterSkippingA,[e.id])
+    }
+    @MainActor func testRetryPreservesBDeadline() async {
+        let ui = Operator()
+        ui.exitResult = .timedOut
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        var settings = Preferences()
+        settings.confirm(all,selection:monitor)
+        let now = Date(timeIntervalSince1970:4)
+        r.saveDecisions(to:&settings,candidates:batch,now:now)
+        var retry = r
+        retry.record(batch[0],.verified)
+        retry.saveDecisions(to:&settings,candidates:batch,previous:r,now:now.addingTimeInterval(1728))
+        XCTAssertEqual(settings.deadlines,[b.id:now.addingTimeInterval(86400)])
     }
     @MainActor func testNoFChangeAllowsB() async {
         let ui = Operator()

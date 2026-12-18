@@ -6,7 +6,7 @@ struct Output: Sendable {
     let errors: String
     var text: String { String(decoding: data, as: UTF8.self) }
     var failure: SteinError {
-        let raw = errors.isEmpty ? text : errors
+        let raw = [text, errors].filter { !$0.isEmpty }.joined(separator: "\n")
         let detail = raw.replacingOccurrences(of: #"https?://\S+"#, with: "[URL]", options: .regularExpression)
             .replacingOccurrences(of: NSHomeDirectory(), with: "~").trimmingCharacters(in: .whitespacesAndNewlines)
         return SteinError("Homebrew (\(code)) · " + String(detail.suffix(700)))
@@ -97,11 +97,14 @@ public struct Scan: Sendable {
 public struct Plan: Sendable {
     public let root: Update
     public let dependencies: [Update]
+    // A Cask's installer can satisfy a requirement with an existing linked keg.
+    public let mayStayInstalled: Set<String>
     public var changes: [Update] { [root] + dependencies }
     public var ids: Set<String> { Set(changes.map(\.id)) }
-    public init(root: Update, dependencies: [Update]) {
+    public init(root: Update, dependencies: [Update], mayStayInstalled: Set<String> = []) {
         self.root = root
         self.dependencies = dependencies
+        self.mayStayInstalled = mayStayInstalled
     }
 }
 
@@ -162,11 +165,15 @@ public struct Homebrew: Sendable {
             return scan
         }
         scan.checked = Set(batch.map(\.id))
+        var seen = Set<String>()
         for entry in entries {
             guard let item = batch.first(where: { $0.argument == entry.name || $0.token == entry.name }) else {
                 scan.checked = []
                 scan.issues.append(tr("無法核對套件", "Unmatched package") + " · " + entry.name)
                 continue
+            }
+            guard seen.insert(item.id).inserted else {
+                throw SteinError(tr("來源回傳重複項目，已停止檢查。", "Duplicate entry in Homebrew response."))
             }
             if item.pinned || entry.pinned == true {
                 scan.issues.append(item.name + tr(" 已鎖定版本", " is pinned"))
@@ -190,7 +197,34 @@ public struct Homebrew: Sendable {
     func preview(_ update: Update, installed: [Item]) async throws -> Plan {
         let output = try await process.run(arguments(update.item, preview: true))
         guard output.code == 0 else { throw output.failure }
-        return try Preview.parse(output.text + "\n" + output.errors, root: update, installed: installed)
+        let plan = try Preview.parse(output.text + "\n" + output.errors, root: update, installed: installed)
+        if update.item.kind == .cask {
+            // A cask dry run may omit new dependencies and the formulae they affect.
+            let missing = try await process.run(["deps", "--cask", "--missing", update.item.argument])
+            guard missing.code == 0 else { throw missing.failure }
+            let declared = Set(plan.dependencies.flatMap { [$0.item.token, $0.item.argument] })
+            let names = missing.text.split(whereSeparator: \.isWhitespace).map(String.init).filter { name in
+                guard !declared.contains(name) else { return false }
+                // deps --missing can also return outdated, already opt-linked formulae.
+                return !installed.contains { item in
+                    guard item.argument == name || item.token == name else { return false }
+                    if item.kind == .cask { return true }
+                    let link = inventory.prefix.appendingPathComponent("opt/" + item.token).resolvingSymlinksInPath()
+                    return item.paths.contains { link.path.hasPrefix($0 + "/") }
+                        && FileManager.default.fileExists(atPath: link.path)
+                }
+            }
+            if !names.isEmpty {
+                guard names.count <= 100, names.allSatisfy(Item.valid) else {
+                    throw SteinError(tr("無法確認必要安裝範圍。", "Cannot verify the required installations."))
+                }
+                let extra = try await process.run(["install", "--dry-run", "--formula"] + names)
+                guard extra.code == 0 else { throw extra.failure }
+                return try Preview.addInstallations(extra.text + "\n" + extra.errors, required: Set(names),
+                                                    plan: plan, installed: installed)
+            }
+        }
+        return plan
     }
     func apply(_ target: Update) async throws {
         let output = try await process.run(arguments(target.item, preview: false))
@@ -221,13 +255,35 @@ public struct Homebrew: Sendable {
 }
 
 enum Preview {
+    static let unsafe = SteinError(tr("升級預覽不完整或版本已改變，請重新檢查。", "Incomplete or changed upgrade plan. Check again."))
     static func parse(_ text: String, root: Update, installed: [Item]) throws -> Plan {
-        let unsafe = SteinError(tr("升級預覽不完整或版本已改變，請重新檢查。", "Incomplete or changed upgrade plan. Check again."))
+        guard !root.item.pinned else { throw unsafe }
+        let result = try changes(text, root: root, installed: installed, supplemental: false)
+        guard result.found else { throw unsafe }
+        return Plan(root:root, dependencies:result.dependencies)
+    }
+    static func addInstallations(_ text: String, required: Set<String>, plan: Plan, installed: [Item]) throws -> Plan {
+        let extra = try changes(text,root:plan.root,installed:installed,supplemental:true)
+        let missing = required.subtracting(extra.dependencies.map(\.item.token))
+        guard missing.isEmpty else {
+            throw SteinError(unsafe.message + " · " + missing.sorted().joined(separator:", "))
+        }
+        var deps = plan.dependencies
+        var optional = Set<String>()
+        for update in extra.dependencies {
+            if deps.contains(update) { continue }
+            guard !deps.contains(where: { $0.id == update.id }) else { throw unsafe }
+            deps.append(update)
+            if !update.item.version.isEmpty { optional.insert(update.id) }
+        }
+        return Plan(root:plan.root,dependencies:deps,mayStayInstalled:optional)
+    }
+    private static func changes(_ text: String, root: Update, installed: [Item],
+                                supplemental: Bool) throws -> (found: Bool, dependencies: [Update]) {
         var remaining = 0
         var mode = ""
         var dependencies: [Update] = []
         var found = false
-        guard !root.item.pinned else { throw unsafe }
         for row in text.split(whereSeparator: \.isNewline) {
             let line = String(row).trimmingCharacters(in: .whitespaces)
             let parts = line.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -251,7 +307,7 @@ enum Preview {
             if let arrow = parts.firstIndex(of: "->") {
                 guard arrow >= 2, arrow + 1 < parts.count else { throw unsafe }
                 changes = [(name,parts[arrow + 1])]
-            } else if mode == "install" && root.item.kind == .cask {
+            } else if mode == "install" && root.item.kind == .cask && !supplemental {
                 changes = parts.map { ($0, "") }
             } else if mode == "install" && parts.count >= 2 {
                 changes = [(name,parts[1])]
@@ -259,7 +315,7 @@ enum Preview {
             for (name, version) in changes {
                 remaining -= 1
                 guard remaining >= 0 else { throw unsafe }
-                if name == root.item.argument || name == root.item.token {
+                if !supplemental && (name == root.item.argument || name == root.item.token) {
                     guard !found, version == root.target || root.target == "HEAD" || root.target == "latest" else { throw unsafe }
                     found = true
                     continue
@@ -275,7 +331,7 @@ enum Preview {
                 dependencies.append(Update(dep,version))
             }
         }
-        guard remaining == 0, found else { throw unsafe }
-        return Plan(root: root, dependencies: dependencies)
+        guard remaining == 0 else { throw unsafe }
+        return (found, dependencies)
     }
 }

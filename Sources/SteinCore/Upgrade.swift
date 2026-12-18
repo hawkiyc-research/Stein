@@ -34,11 +34,23 @@ public struct BatchResult {
         updates[update.id] = update
         states[update.id] = status
     }
-    public func saveDecisions(to preferences: inout Preferences, candidates: [Update], now: Date = Date()) {
+    public func saveDecisions(to preferences: inout Preferences, candidates: [Update],
+                              previous: BatchResult = BatchResult(), now: Date = Date()) {
+        // A retry must not restart an unrelated item's 24-hour clock or version baseline.
         preferences.clear(ids(.verified))
-        preferences.deferUpdates(ids(.deferred), until: .day, candidates: candidates, now: now)
-        preferences.deferUpdates(ids(.nextVersion), until: .version, candidates: candidates, now: now)
+        preferences.deferUpdates(ids(.deferred).subtracting(previous.ids(.deferred)),
+                                 until: .day, candidates: candidates, now: now)
+        preferences.deferUpdates(ids(.nextVersion).subtracting(previous.ids(.nextVersion)),
+                                 until: .version, candidates: candidates, now: now)
     }
+    #if DEBUG
+    public static func example(_ rows: [(Update, UpdateStatus)], parents: [String: Set<String>] = [:]) -> BatchResult {
+        var sample = BatchResult()
+        sample.parents = parents
+        for (update, status) in rows { sample.record(update, status) }
+        return sample
+    }
+    #endif
 }
 
 public enum ExitChoice { case later, quit }
@@ -47,7 +59,7 @@ public enum ExitOutcome: Equatable { case stopped, timedOut, refused }
 @MainActor public protocol Interaction: AnyObject {
     func running(in installed: [Item]) async throws -> Set<String>
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool
-    func choices(for items: [Item]) async -> [String: ExitChoice]
+    func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice]
     func quit(_ item: Item) async -> ExitOutcome
     func progress(_ state: BatchResult)
 }
@@ -163,13 +175,26 @@ struct DependencyGraph {
             }
         }
     }
+    private func requiredForQuit(_ running: Set<String>, declined: Set<String>) -> Set<String> {
+        let graph = DependencyGraph(installed)
+        var pending = plans
+        while true {
+            let changes = Set(pending.flatMap { $0.ids })
+            let held = graph.protected(by: running.subtracting(changes).union(declined).union(blocked))
+            let next = pending.filter { $0.ids.isDisjoint(with: held) }
+            if next.count == pending.count { return changes.intersection(running) }
+            pending = next
+        }
+    }
     private func stopConsumers() async throws {
         let running = try await refresh()
         protect(running, allowQuit: true)
         let changing = Set(plans.flatMap { $0.ids })
         let items = installed.filter { running.contains($0.id) && changing.contains($0.id) }
         guard !items.isEmpty else { return }
-        let answers = await ui.choices(for: items)
+        let answers = await ui.choices(for: items) { declined in
+            self.requiredForQuit(running, declined: declined)
+        }
         for item in items where answers[item.id] != .quit { blocked.insert(item.id) }
         protect(running, allowQuit: true)
         // Recompute after every decision before asking another app to stop.
@@ -220,6 +245,10 @@ struct DependencyGraph {
                 try await service.apply(target)
                 let after = try await service.read()
                 for dep in next.dependencies {
+                    if next.mayStayInstalled.contains(dep.id), after.contains(dep.item) {
+                        set(dep, .protected)
+                        continue
+                    }
                     try await service.verify(dep, installed: after)
                     set(dep, .verified)
                 }
