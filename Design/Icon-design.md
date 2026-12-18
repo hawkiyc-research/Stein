@@ -12,6 +12,12 @@
 
 ![選定的 Stein 像素啤酒杯](Stein-D.png)
 
+### SteinAskPass 授權圖示
+
+獨立授權工具沿用 Stein 的啤酒杯和雙箭頭，在右下角疊加像素徽章。四款候選依序為掛鎖、鑰匙、鎖孔盾牌和終端機提示符號。比較圖下排以 48 pt 顯示，每組左側為 Stein，右側為 SteinAskPass。
+
+![四款授權圖示與 Dock 尺寸比較](SteinAskPass-concepts-01.png)
+
 Stein 取德式啤酒杯之意。視窗如何延續圖示的配色和像素細節，見[介面設計與概念圖](Stein-interface.md)。
 
 使用內建 imagegen 產生概念圖及兩次修訂。第一輪比較寫實、扁平、黏土和像素風。第二輪將 A 的循環符號改成上箭頭，將 D 的星星換成像素雙上箭頭。第三輪取 D 的視覺設計，移除標籤與比較圖背景。英文段落保留實際使用的提示詞。封裝腳本會從 D 版 PNG 建立 macOS 的多尺寸 ICNS 圖示。
@@ -31,6 +37,10 @@ Stein takes its name from the German beer mug. See [interface design and mockups
 | [Stein-concepts-01.png](Stein-concepts-01.png) | Initial exploration of four directions |
 
 The built-in imagegen tool generated all three images. The packaging script creates a multi-resolution macOS ICNS file from the standalone D artwork.
+
+### SteinAskPass authorization icon
+
+The standalone helper keeps the original Stein mug and chevrons. The [comparison sheet](SteinAskPass-concepts-01.png) shows four lower-right pixel badges, a padlock, key, shield with a keyhole and terminal prompt. In each 48 pt pair, Stein appears on the left and SteinAskPass on the right.
 
 ### Round 1 · Concept board
 

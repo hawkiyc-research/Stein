@@ -26,6 +26,9 @@ struct SteinView: View {
                                 "\(model.checked.count) of \(model.installed.count) selected")
         case .selection: return tr("已選取 \(model.checked.count) 個項目","\(model.checked.count) selected")
         case .progress:
+            if let key = model.pendingAuthorization, let current = model.batch.updates[key] {
+                return tr("等待管理員授權","Waiting for authorization") + " · " + current.item.name
+            }
             if model.batch.reopening { return tr("正在驗證並重開 App","Verifying and reopening apps") }
             if model.updating { return tr("正在處理更新","Working on your updates") }
             let n = model.batch.failures.count
@@ -247,7 +250,12 @@ struct SteinView: View {
                                     if !update.target.isEmpty { Text(update.item.version + " → " + update.target).font(.caption.monospacedDigit()) }
                                 }.lineLimit(2)
                                 Spacer()
-                                statusLabel(status).frame(width:247,alignment:.leading)
+                                if model.pendingAuthorization == key {
+                                    Label(tr("等待管理員授權","Waiting for authorization"),systemImage:"lock.shield")
+                                        .foregroundStyle(Color.bronze).font(.headline).frame(width:247,alignment:.leading)
+                                } else {
+                                    statusLabel(status).frame(width:247,alignment:.leading)
+                                }
                             }.padding(.horizontal,20).padding(.vertical,7)
                             if status == .manual { terminalInstructions(update.item) }
                             if let error = status.failure {
@@ -263,7 +271,21 @@ struct SteinView: View {
                     }
                 }
             }
-            if model.batch.states.values.contains(.waiting) {
+            if let key = model.pendingAuthorization, let update = model.batch.updates[key] {
+                HStack(spacing:12) {
+                    VStack(alignment:.leading,spacing:3) {
+                        Label(update.item.name,systemImage:"lock.shield").lineLimit(1).font(.headline)
+                        Text(tr("也可以點選 Dock 中的 SteinAskPass。","You can also click SteinAskPass in the Dock."))
+                            .font(.callout).fixedSize(horizontal:false,vertical:true)
+                    }
+                    Spacer()
+                    Button(tr("重新顯示授權視窗","Show Authorization Window")) {
+                        model.authorizationWindows.reveal()
+                    }.buttonStyle(SteinButtonStyle(primary:true))
+                }.padding(.horizontal,16).padding(.vertical,9)
+                    .background(Color.gold.opacity(0.17),in:RoundedRectangle(cornerRadius:8))
+                    .padding(.horizontal,12).padding(.bottom,4)
+            } else if model.batch.states.values.contains(.waiting) {
                 alert(tr("正在等待 App 與背景程序退出，最多 \(Policy.quitTimeoutText) 秒。","Waiting up to \(Policy.quitTimeoutText) seconds for apps and background processes to exit."))
             } else if !model.updating && !model.batch.failures.isEmpty {
                 alert(model.batch.ids(.manual).isEmpty

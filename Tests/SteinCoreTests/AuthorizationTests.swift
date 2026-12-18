@@ -4,7 +4,7 @@ import SteinAuthorization
 
 final class AuthorizationTests: XCTestCase {
     private let args = ["upgrade","--cask","--greedy","fuse-t"]
-    private let tool = "/Example/Stein.app/Contents/MacOS/SteinAskPass"
+    private let tool = "/Example/Stein.app/Contents/Helpers/SteinAskPass.app/Contents/MacOS/SteinAskPass"
 
     func testOnlyInteractiveUpgradesReceiveTheValidatedHelper() throws {
         let inherited = ["SUDO_ASKPASS":"/unrelated",AskPass.package:"other",AskPass.session:"stale",
@@ -121,5 +121,58 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertNotEqual(task.terminationStatus,0)
         XCTAssertTrue(output.fileHandleForReading.readDataToEndOfFile().isEmpty)
         XCTAssertThrowsError(try job.finish()) { XCTAssertTrue($0 is AdministratorRequired) }
+    }
+
+    func testPromptSignalsDoNotCrossItemsOrRecallStaleHelpers() throws {
+        let first = try XCTUnwrap(PromptChannel(UUID()))
+        let helper = try XCTUnwrap(PromptChannel(first.id))
+        let second = try XCTUnwrap(PromptChannel(UUID()))
+        XCTAssertNil(first.waitingPID)
+        XCTAssertFalse(first.requestFront(for:getpid()))
+        XCTAssertTrue(helper.announce())
+        XCTAssertFalse(first.requestFront(for:getpid()+1))
+        XCTAssertTrue(first.requestFront(for:getpid()))
+        XCTAssertFalse(second.requestFront(for:getpid()))
+        XCTAssertEqual(first.waitingPID,getpid())
+        XCTAssertNil(second.waitingPID)
+        XCTAssertTrue(second.announce())
+        helper.withdraw()
+        XCTAssertFalse(first.requestFront(for:getpid()))
+        XCTAssertNil(first.waitingPID)
+        XCTAssertEqual(second.waitingPID,getpid())
+        second.withdraw()
+        XCTAssertNil(second.waitingPID)
+    }
+
+    func testHelperHasItsOwnApplicationBundleAndRefusesStandaloneLaunch() throws {
+        let host = URL(fileURLWithPath:"/Example/Stein.app/Contents/MacOS/Stein")
+        XCTAssertEqual(AskPass.helperURL(forHostExecutable:host).path,tool)
+        guard let path = ProcessInfo.processInfo.environment["STEIN_TEST_APP_BUNDLE"] else { return }
+        let executable = URL(fileURLWithPath:path).appendingPathComponent("Contents/MacOS/Stein")
+        let helper = AskPass.helperURL(forHostExecutable:executable)
+        let app = helper.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let bundle = try XCTUnwrap(Bundle(url:app))
+        XCTAssertEqual(bundle.bundleIdentifier,AskPass.identifier)
+        // Bundle may return a relative file URL with Contents/MacOS as its base.
+        let resolved = try XCTUnwrap(bundle.executableURL)
+        XCTAssertEqual(resolved.path,helper.path)
+        XCTAssertEqual(resolved.resolvingSymlinksInPath().path,helper.path)
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath:helper.path))
+        XCTAssertEqual(bundle.infoDictionary?["CFBundlePackageType"] as? String,"APPL")
+        XCTAssertFalse(bundle.infoDictionary?["LSUIElement"] as? Bool ?? false)
+        XCTAssertFalse(bundle.infoDictionary?["LSBackgroundOnly"] as? Bool ?? false)
+        let icon = try XCTUnwrap(bundle.infoDictionary?["CFBundleIconFile"] as? String)
+        XCTAssertNotNil(bundle.url(forResource:icon,withExtension:nil))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:executable.path + "AskPass"))
+        let process = Process()
+        process.executableURL = helper
+        process.environment = [:]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardInput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus,1)
+        XCTAssertTrue(output.fileHandleForReading.readDataToEndOfFile().isEmpty)
     }
 }

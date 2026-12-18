@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.3.4**
+**2026-12-18 · 0.3.5**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -63,6 +63,10 @@
 **清單完整性。** 先列出本機已安裝的全部項目，再以安裝紀錄標示類型及是否為相依套件。分組查詢若少列項目，保留完整清單中的紀錄。無法確認分組時標示「未分類」，不可默默消失。分類與排序不能改動使用者勾選。
 
 **清單分組建議。** 選擇頁可按 Cask、直接安裝的 Formula、相依套件分組，讓使用者在同一份清單中選擇。分組只影響顯示，不推定使用者已同意更新。
+
+**前景視窗與桌面。** 進入前景後，在退回背景前重用同一個 Stein 主視窗。子視窗依序附在主視窗上。點選 Dock 應回到既有視窗，避免移到其他桌面或顯示在所有桌面。退回背景後再次開啟，建立新的主視窗。
+
+**授權視窗。** SteinAskPass 以內嵌的獨立 App 執行。等待授權時有自己的 Dock 圖示和一般視窗，可單獨切換。進度頁指明目前等待的項目，提供「重新顯示授權視窗」。只喚回屬於該次更新、已通過路徑及程序來源檢查的現有程序。禁止經由該按鈕另開授權程序。各項目使用獨立識別碼。視窗關閉、取消或結束授權工具均視為取消，回報狀態後結束工具。不得傳送輸入內容給 Stein 主程式。
 
 **原生授權。** Stein 只對使用者核准的實際升級設定 [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment)。主程式與 Homebrew 維持一般使用者權限，背景查詢和預覽禁用 sudo。授權工具無法使用時保留單項手動更新指引。
 
@@ -270,6 +274,10 @@ The **monitoring list** controls which installed items can trigger checks and re
 **Inventory completeness.** Start with the full local inventory. Use receipts to classify items by type and dependency status. Retain items omitted by a category filter. Use “Unclassified” if the group cannot be determined. Sorting and grouping must preserve selections.
 
 **Suggested grouping.** Separate casks, requested formulae and dependencies. Grouping affects display only and grants no permission to upgrade.
+
+**Foreground windows and desktops.** Reuse the same main Stein window throughout a foreground session. Attach prompts to it in order. A Dock click should return to the existing window without relocating it or showing it on every desktop. Create a fresh window when entering the foreground after a background transition.
+
+**Authorization window.** Run SteinAskPass as a separate bundled app with its own Dock icon and standard window while waiting. Identify the waiting item in progress and provide “Show Authorization Window”. Verify the path and process ancestry before recalling the helper for the current upgrade. Never launch another prompt from this button. Use a separate identifier for each upgrade. Closing, cancelling or quitting the prompt reports cancellation and exits the helper. Never send input to Stein.
 
 **Native authorization.** Set [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) only for actual upgrades approved by the user. Keep Stein and Homebrew unprivileged. Disable sudo for background checks and previews. Retain manual instructions when the tool is unavailable.
 

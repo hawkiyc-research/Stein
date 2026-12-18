@@ -32,11 +32,13 @@ enum Screen: Equatable {
     @Published private(set) var loginNotice: LoginAgent.Notice?
     @Published var reminder = Reminder.day
     @Published var updating = false
+    @Published var pendingAuthorization: String?
+    var authorizationWindows = AuthorizationWindows()
     @Published var preferences = Preferences()
     private var candidates: [Update] = []
     private let store = PreferenceFile(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Stein/monitoring.json"))
-    private var main: NSWindow?
+    private(set) var main: NSWindow?
     var prompts: [PromptWindow] = []
     private var timer: Timer?
     private var checks = CheckSchedule()
@@ -63,6 +65,7 @@ enum Screen: Equatable {
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
+        center.addObserver(self, selector:#selector(activeSpaceChanged), name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
         loadSettings()
         if loadingError { return }
         if !CommandLine.arguments.contains("--background") { checkLogin(registerIfMissing:true) }
@@ -94,6 +97,7 @@ enum Screen: Equatable {
         if notice != loginNotice { loginNotice = notice }
     }
     func applicationDidBecomeActive(_ notification: Notification) {
+        showPendingWindows()
         if screen == .home || screen == .picker { checkLogin(registerIfMissing:false) }
     }
     func resolveLoginNotice() {
@@ -101,8 +105,14 @@ enum Screen: Equatable {
         if loginNotice == .approval { SMAppService.openSystemSettingsLoginItems() }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let front = prompts.last { front.window.makeKeyAndOrderFront(nil); return false }
-        if screen != .idle { main?.makeKeyAndOrderFront(nil); return false }
+        if let anchor = main ?? prompts.first?.window {
+            // Ask AppKit to visit the existing Space. Never relocate or recreate the window.
+            if anchor.isMiniaturized { anchor.deminiaturize(nil) }
+            anchor.makeKeyAndOrderFront(nil)
+            showPendingWindows()
+            if pendingAuthorization != nil { authorizationWindows.reveal(automatic:true) }
+            return false
+        }
         if loadingError { loadSettings(); if loadingError { return false } }
         checkLogin(registerIfMissing:true)
         if duringSetup { picker() } else { present(.home) }
@@ -113,26 +123,48 @@ enum Screen: Equatable {
         if updating { NSApp.requestUserAttention(.informationalRequest); return .terminateCancel }
         return .terminateNow
     }
-    func activate() {
+    func startForeground(with window: NSWindow) {
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
-        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps:true)
     }
+
+    @objc private func activeSpaceChanged() { showPendingWindows() }
+    func windowDidDeminiaturize(_ notification: Notification) { showPendingWindows() }
+
+    func showPendingWindows() {
+        guard let anchor = main ?? prompts.first?.window,
+              anchor.isVisible, !anchor.isMiniaturized, anchor.isOnActiveSpace else { return }
+        for prompt in prompts where prompt.window !== anchor && prompt.window.parent == nil {
+            let window = prompt.window
+            let offset = CGFloat(anchor.childWindows?.count ?? 0) * 20
+            window.setFrameOrigin(NSPoint(x:anchor.frame.midX-window.frame.width/2+offset,
+                                          y:anchor.frame.midY-window.frame.height/2-offset))
+            anchor.addChildWindow(window,ordered:.above)
+        }
+        if NSApp.isActive { prompts.last?.window.makeKeyAndOrderFront(nil) }
+    }
+
     func present(_ page: Screen) {
-        activate()
         timer?.invalidate()
-        if screen != page || main == nil {
-            main?.orderOut(nil)
-            main?.delegate = nil
-            main?.contentView = nil
+        let first = main == nil
+        let resize = [Screen.selection,.progress,.picker,.error].contains(page)
+        let window = main ?? SteinWindow.make(size:page.size,resize:resize)
+        if screen != page || first {
+            window.contentView = nil
             screen = page
-            let window = SteinWindow.make(size: page.size, resize: [.selection,.progress,.picker,.error].contains(page))
+            if !first { SteinWindow.resize(window,to:page.size,resizable:resize) }
             window.delegate = self
             window.contentView = NSHostingView(rootView: SteinView(model: self))
-            window.center()
+            if first { window.center() }
             main = window
         }
-        main?.standardWindowButton(.closeButton)?.isEnabled = !updating
-        main?.makeKeyAndOrderFront(nil)
+        window.standardWindowButton(.closeButton)?.isEnabled = !updating
+        if first { startForeground(with:window) }
+        else if NSApp.isActive && window.isOnActiveSpace && !window.isMiniaturized {
+            window.makeKeyAndOrderFront(nil)
+        }
+        showPendingWindows()
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !updating, prompts.isEmpty else { return false }
@@ -147,6 +179,7 @@ enum Screen: Equatable {
         return false
     }
     func hide() {
+        authorizationWindows.finish()
         main?.orderOut(nil)
         main?.delegate = nil
         main?.contentView = nil
@@ -322,7 +355,11 @@ enum Screen: Equatable {
         present(.progress)
         Task {
             do {
-                let brew = Homebrew(inventory: try Inventory.locate())
+                defer { authorizationWindows.finish() }
+                let brew = Homebrew(inventory: try Inventory.locate(), authorizationListener:{ [weak controller = self] event in
+                    guard let controller else { return }
+                    controller.authorizationWindows.handle(event,on:controller)
+                })
                 let previous = batch
                 let engine = Upgrade(brew: brew, ui: self, prior: previous)
                 let outcome = await engine.run(targets, monitored: preferences.monitored ?? [])

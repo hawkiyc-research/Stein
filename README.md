@@ -11,6 +11,12 @@ Stein 是 macOS 的 Homebrew 更新工具。它會在背景檢查你選擇監控
 3. 在「監控項目選擇」勾選想追蹤的項目，按「確定」。清單會保存在本機。第一次未確認就關閉時，下次開啟會再問。按「全不選」再確認可持續暫停檢查，期間也不詢問新安裝項目。
 4. 再次開啟 Stein 可重新選擇監控清單或手動檢查。手動檢查包含已延後提醒的項目。介面跟隨系統，中文使用繁體中文，其他語言使用英文。背景執行時不占用 Dock 或選單列。
 
+### 桌面與視窗
+
+Stein 在同一次前景操作中會沿用主視窗。切換桌面後，點選 Dock 中的 Stein 可回到原視窗。退回背景後，下次開啟會建立新的視窗。桌面切換也受 macOS 的「指揮中心」和 Dock 指定桌面設定影響。
+
+如果 macOS 變更權限後要求重新啟動 Stein，選擇稍後重啟時，請等整批更新結束，在 Stein 按 ⌘Q，再重新開啟。只關閉主視窗會讓 Stein 留在背景，原本的程序仍在執行。
+
 ### 確認背景執行
 
 - 只有 macOS 回報需要核准時，Stein 才會提示你前往「系統設定 → 一般 → 登入項目」。按下提示可開啟該頁。切回 Stein 主視窗或監控選擇視窗時，提示會依系統狀態更新。手動停用的項目需由你重新允許。
@@ -48,6 +54,8 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 ### 需要 sudo 權限的項目
 
 在完整封裝的 Stein 中，已知需要管理員授權的項目會顯示提示，仍可勾選。只有確認更新後，Homebrew 才能透過 [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) 讓 sudo 開啟隨附的 SteinAskPass 視窗。請確認顯示的套件和預期的更新相符。密碼預設遮蔽，按住「按住顯示」可查看，放開即隱藏。背景檢查和相依預覽不要求密碼。
+
+每個更新項目分開處理授權。等待輸入時，Stein 的進度頁會標出項目並顯示「等待管理員授權」。SteinAskPass 是獨立的 App，有自己的 Dock 圖示和視窗。可點選該圖示，或在進度頁按「重新顯示授權視窗」找回原本的輸入框。SteinAskPass 在確認或取消後結束。關閉授權視窗或在 SteinAskPass 按 ⌘Q 等同取消。
 
 **使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。** 取消會把該項延後 24 小時。Stein 等待 Homebrew 結束後重新查核安裝紀錄。取消不保證回復原狀，若有警告請檢查安裝。
 
@@ -106,6 +114,12 @@ Stein checks selected Homebrew apps, command-line tools and libraries for update
 3. In Items to Monitor, select packages and click OK to save the selection locally. Closing before the first confirmation leaves setup pending. Confirming Deselect All pauses checks and new installation prompts until you change the selection.
 4. Reopen Stein to edit the list or check manually, including snoozed items. Chinese system languages use Traditional Chinese. All others use English. Stein stays out of the Dock and menu bar in the background.
 
+### Desktops and windows
+
+Stein reuses its main window throughout a foreground session. After switching desktops, click Stein in the Dock to return to that window. After Stein returns to the background, opening it again creates a new window. Mission Control settings and desktop assignments in the Dock can also affect how macOS switches desktops.
+
+If macOS requests a restart after a permission change and you choose to do it later, wait for the batch to finish, press ⌘Q in Stein and open it again. Closing the main window leaves the same process running in the background.
+
 ### Checking background operation
 
 - Stein offers a link to System Settings → General → Login Items only when macOS reports that approval is required. The notice refreshes when you return to the home window or monitoring picker. Only you can re-enable an item you disabled in System Settings.
@@ -143,6 +157,8 @@ Stein uses the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources w
 ### Updates requiring sudo
 
 In the packaged app, known updates requiring administrator privileges remain selectable and carry a warning. After you approve an upgrade, Homebrew can use [SUDO_ASKPASS](https://docs.brew.sh/Manpage#environment) to let sudo invoke the bundled SteinAskPass window. Check that the package matches the intended update. Hold the reveal button to see the masked password. Background checks and previews cannot request a password.
+
+Each upgrade has its own authorization session. When input is needed, the progress view identifies the item and shows “Waiting for authorization”. SteinAskPass runs separately with its own Dock icon and window. Click that icon or choose “Show Authorization Window” in Stein to return to the existing prompt. SteinAskPass exits after confirmation or cancellation. Closing the prompt or pressing ⌘Q in SteinAskPass cancels the request.
 
 **If you cancel authorization, Homebrew may already have started removing the previous version or installing dependencies.** Stein defers the item for 24 hours and rechecks receipts once Homebrew exits. Cancellation does not guarantee rollback. Review any installation warning.
 

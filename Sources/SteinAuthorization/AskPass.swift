@@ -4,9 +4,9 @@ import Security
 import notify
 
 /// One cancellation bit for one Homebrew invocation. No user input crosses this channel.
-public final class AuthorizationSignal {
+public final class AuthorizationSignal: Sendable {
     public enum State: UInt64 { case active = 1, cancelled, unavailable }
-    private var handle: Int32
+    private let handle: Int32
     public let id: UUID
 
     private init?(id: UUID) {
@@ -76,13 +76,18 @@ public enum AskPass {
         return false
     }
 
+    public static func helperURL(forHostExecutable main: URL) -> URL {
+        main.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Helpers/SteinAskPass.app/Contents/MacOS/SteinAskPass")
+    }
+
     public static func bundledTool() -> String? {
         guard ProcessInfo.processInfo.environment["HOMEBREW_NO_SUDO"] == nil,
               Bundle.main.bundleIdentifier == "app.stein.Stein",
               let main = Bundle.main.executableURL,
               main.lastPathComponent == "Stein", main.resolvingSymlinksInPath().path == path(of:getpid())
         else { return nil }
-        let tool = main.deletingLastPathComponent().appendingPathComponent("SteinAskPass")
+        let tool = helperURL(forHostExecutable:main)
         guard tool.path == tool.resolvingSymlinksInPath().path,
               FileManager.default.isExecutableFile(atPath:tool.path) else { return nil }
         return tool.path

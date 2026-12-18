@@ -55,8 +55,20 @@ struct UpgradeAuthorization {
     }
 }
 
+public enum AuthorizationEvent: Sendable {
+    case started(PromptChannel, item: String, kind: Kind, brewPID: Int32)
+    case finished(UUID)
+}
+public typealias AuthorizationListener = @MainActor @Sendable (AuthorizationEvent) -> Void
+
 struct BrewProcess: Executing {
     let binary: URL
+    let authorizationListener: AuthorizationListener?
+
+    init(binary: URL, authorizationListener: AuthorizationListener? = nil) {
+        self.binary = binary
+        self.authorizationListener = authorizationListener
+    }
     private static let installedTool = AskPass.bundledTool().flatMap { AskPass.validateTool($0) ? $0 : nil }
     var canAuthorize: Bool { Self.installedTool != nil }
     private final class Capture: @unchecked Sendable {
@@ -113,7 +125,24 @@ struct BrewProcess: Executing {
                 process.standardOutput = stdout
                 process.standardError = stderr
                 do {
+                    // Register before launch so an immediately arriving request is retained.
+                    let prompt: PromptChannel?
+                    if let authorization {
+                        guard authorizationListener != nil,
+                              let channel = PromptChannel(authorization.signal.id) else { throw AdministratorRequired() }
+                        prompt = channel
+                    } else { prompt = nil }
                     try process.run()
+                    if let prompt, let authorizationListener, let item = args.last {
+                        let kind: Kind = args.contains("--cask") ? .cask : .formula
+                        let pid = process.processIdentifier
+                        DispatchQueue.main.async { authorizationListener(.started(prompt,item:item,kind:kind,brewPID:pid)) }
+                    }
+                    defer {
+                        if let prompt, let authorizationListener {
+                            DispatchQueue.main.async { authorizationListener(.finished(prompt.id)) }
+                        }
+                    }
                     let group = DispatchGroup()
                     let out = Capture(), err = Capture()
                     let mutation = args.first == "update" || (args.first == "upgrade" && !args.contains("--dry-run"))
@@ -166,9 +195,9 @@ public struct Plan: Sendable {
 public struct Homebrew: Sendable {
     let inventory: Inventory
     let process: Executing
-    public init(inventory: Inventory) {
+    public init(inventory: Inventory, authorizationListener: AuthorizationListener? = nil) {
         self.inventory = inventory
-        process = BrewProcess(binary: inventory.prefix.appendingPathComponent("bin/brew"))
+        process = BrewProcess(binary: inventory.prefix.appendingPathComponent("bin/brew"),authorizationListener:authorizationListener)
     }
     init(inventory: Inventory, process: Executing) { self.inventory = inventory; self.process = process }
 

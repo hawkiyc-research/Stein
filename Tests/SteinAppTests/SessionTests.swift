@@ -108,12 +108,24 @@ final class SessionTests: XCTestCase {
                 XCTAssertFalse(result.message.contains("abc_helper_0.app"))
                 let request = ReopenRequest(item:item,original:closed,upgraded:false)
                 let warnings = await ui.reopen([request,request])
-                let live = NSRunningApplication.runningApplications(withBundleIdentifier:id).filter {
-                    !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == root.path
-                }
+                // openApplication can finish before the process list publishes the new PID.
+                // Fail on duplicates immediately, and never retry the launch itself.
+                let deadline = ContinuousClock.now.advanced(by:.seconds(8))
+                var live = [NSRunningApplication]()
+                repeat {
+                    live = NSRunningApplication.runningApplications(withBundleIdentifier:id).filter {
+                        !$0.isTerminated && $0.bundleURL?.resolvingSymlinksInPath().path == root.path
+                    }
+                    if live.count > 1 || live.first?.isFinishedLaunching == true { break }
+                    try await Task.sleep(for:.milliseconds(50))
+                } while ContinuousClock.now < deadline
                 owned += live
                 XCTAssertTrue(warnings.isEmpty,warnings.description)
                 XCTAssertEqual(live.count,1)
+                let reopened = try XCTUnwrap(live.first)
+                XCTAssertTrue(reopened.isFinishedLaunching)
+                XCTAssertNotEqual(reopened.processIdentifier,main.processIdentifier)
+                XCTAssertNotNil(ProcessTable.member(reopened.processIdentifier))
                 XCTAssertFalse(second.isTerminated)
             } else {
                 guard case .closed = result else { return XCTFail(result.message) }

@@ -18,11 +18,27 @@ import OSLog
         window.isReleasedWhenClosed = false
         window.isMovableByWindowBackground = false
         window.tabbingMode = .disallowed
-        window.collectionBehavior.insert(.moveToActiveSpace)
+        // One managed window stays in the Space in which AppKit first orders it.
+        window.collectionBehavior = [.managed, .participatesInCycle]
         if resize {
             window.contentMinSize = CGSize(width:min(target.width,635),height:min(target.height,410))
         }
         return window
+    }
+
+    // Changing a page must not allocate another window in the user's current Space.
+    static func resize(_ window: NSWindow, to size: CGSize, resizable: Bool) {
+        let frame = window.frame
+        let bounds = window.screen?.visibleFrame ?? frame
+        let target = NSSize(width:min(size.width,bounds.width-28),height:min(size.height,bounds.height-28))
+        window.contentMinSize = .zero
+        if resizable { window.styleMask.insert(.resizable) }
+        else { window.styleMask.remove(.resizable) }
+        let rect = window.frameRect(forContentRect:NSRect(origin:.zero,size:target))
+        let origin = NSPoint(x:max(bounds.minX,min(bounds.maxX-rect.width,frame.midX-rect.width/2)),
+                             y:max(bounds.minY,min(bounds.maxY-rect.height,frame.midY-rect.height/2)))
+        window.setFrame(NSRect(origin:origin,size:rect.size),display:true)
+        if resizable { window.contentMinSize = NSSize(width:min(target.width,635),height:min(target.height,410)) }
     }
 }
 
@@ -44,6 +60,7 @@ import OSLog
     func resolve(_ choice: Bool) {
         guard let finish else { return }
         self.finish = nil
+        window.parent?.removeChildWindow(window)
         window.orderOut(nil)
         window.delegate = nil
         finish(choice)
@@ -168,15 +185,18 @@ enum ProcessTable {
     }
     @discardableResult private func enqueue(title: String, message: String, detail: String, negative: String,
                          positive: String, reply: @escaping (Bool) -> Void) -> PromptWindow {
-        activate()
         let prompt = PromptWindow(title:title,message:message,detail:detail,negative:negative,positive:positive,offset:prompts.count)
         prompts.append(prompt)
         prompt.finish = { [weak self, weak prompt] value in
             self?.prompts.removeAll { $0 === prompt }
-            self?.prompts.last?.window.makeKeyAndOrderFront(nil)
+            self?.showPendingWindows()
             reply(value)
         }
-        prompt.window.makeKeyAndOrderFront(nil)
+        if main == nil && prompts.count == 1 {
+            startForeground(with:prompt.window)
+        } else {
+            showPendingWindows()
+        }
         return prompt
     }
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool {

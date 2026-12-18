@@ -64,7 +64,9 @@ import SteinAuthorization
     }
 }
 
-@MainActor private final class Prompt: NSObject, NSTextFieldDelegate, NSWindowDelegate {
+@MainActor private final class Prompt: NSObject, NSTextFieldDelegate, NSWindowDelegate, NSApplicationDelegate {
+    var onReady: (() -> Void)?
+    var onFinish: ((Bool) -> Void)?
     let window = NSWindow(contentRect:NSRect(x:0,y:0,width:564,height:338),
                           styleMask:[.titled,.closable],backing:.buffered,defer:false)
     let field = NSSecureTextField(frame:NSRect(x:32,y:87,width:373,height:30))
@@ -73,12 +75,13 @@ import SteinAuthorization
 
     init(item: String, chinese: Bool) {
         super.init()
-        window.title = "Stein"
+        window.title = "SteinAskPass · " + item
         window.isReleasedWhenClosed = false
         window.isRestorable = false
-        window.level = .floating
+        window.level = .normal
         window.delegate = self
-        window.collectionBehavior.insert(.moveToActiveSpace)
+        window.tabbingMode = .disallowed
+        window.collectionBehavior = [.managed, .participatesInCycle]
         let contents = Background(frame:NSRect(x:0,y:0,width:564,height:338))
         window.contentView = contents
         func label(_ text: String, frame: NSRect, color: NSColor, font: NSFont) {
@@ -137,10 +140,30 @@ import SteinAuthorization
         window.center()
     }
 
-    @objc private func cancelEntry() { NSApp.stopModal(withCode:.cancel) }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window.makeKeyAndOrderFront(nil)
+        onReady?()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // A Dock click must not create another field, process or sudo request.
+        window.makeKeyAndOrderFront(nil)
+        return false
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        cancelEntry()
+        return .terminateCancel
+    }
+
+    @objc private func cancelEntry() { onFinish?(false) }
     @objc private func confirmEntry() {
         guard confirm.isEnabled else { return }
-        NSApp.stopModal(withCode:.OK)
+        onFinish?(true)
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { cancelEntry(); return false }
 
@@ -221,7 +244,8 @@ import SteinAuthorization
               fstat(STDOUT_FILENO,&status) == 0, (status.st_mode & S_IFMT) == S_IFIFO,
               let owner = env[AskPass.parent].flatMap(Int32.init), let main = AskPass.path(of:owner),
               main.hasSuffix(".app/Contents/MacOS/Stein"), AskPass.isDescendant(parent,of:owner),
-              main + "AskPass" == AskPass.path(of:getpid()),
+              AskPass.helperURL(forHostExecutable:URL(fileURLWithPath:main)).path == AskPass.path(of:getpid()),
+              Bundle.main.bundleIdentifier == AskPass.identifier,
               let item = env[AskPass.package], AskPass.validName(item),
               setrlimit(RLIMIT_CORE,&coreLimit) == 0 else {
             channel.stop(.unavailable)
@@ -229,27 +253,70 @@ import SteinAuthorization
         }
         signal(SIGPIPE,SIG_IGN)
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
         let chinese = Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true
-        let prompt = Prompt(item:item,chinese:chinese)
-        let timer = Timer(timeInterval:1,repeats:true) { _ in
-            if getppid() != parent || AskPass.path(of:owner) != main { _exit(1) }
-        }
-        RunLoop.main.add(timer,forMode:.common)
-        app.activate()
-        prompt.window.makeKeyAndOrderFront(nil)
-        let result = app.runModal(for:prompt.window)
-        timer.invalidate()
-        guard result == .OK else {
-            prompt.clear()
-            channel.stop(.cancelled)
-            _exit(1)
-        }
-        guard channel.state == .active, prompt.submit(to:parent) else {
-            prompt.clear()
+        guard let windows = PromptChannel(channel.id),
+              app.activationPolicy() == .regular || app.setActivationPolicy(.regular) else {
             channel.stop(.unavailable)
             _exit(1)
         }
-        _exit(0)
+        let menu = NSMenu()
+        let commands = NSMenu(title:"SteinAskPass")
+        menu.addItem(NSMenuItem())
+        menu.items[0].submenu = commands
+        commands.addItem(withTitle:chinese ? "取消授權並結束 SteinAskPass" : "Cancel and Quit SteinAskPass",
+                         action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        app.mainMenu = menu
+
+        let prompt = Prompt(item:item,chinese:chinese)
+        app.delegate = prompt
+        let front = windows.observeFront { [weak prompt] in
+            guard let prompt, windows.waitingPID == getpid(), getppid() == parent,
+                  AskPass.path(of:owner) == main, channel.state == .active else { return }
+            if app.isHidden { app.unhide(nil) }
+            prompt.window.makeKeyAndOrderFront(nil)
+            app.activate()
+            if !app.isActive { app.requestUserAttention(.informationalRequest) }
+        }
+        prompt.onReady = {
+            guard windows.announce() else {
+                channel.stop(.unavailable)
+                _exit(1)
+            }
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == owner {
+                app.activate()
+            } else if !app.isActive {
+                app.requestUserAttention(.informationalRequest)
+            }
+        }
+        prompt.onFinish = { [weak prompt] confirmed in
+            windows.withdraw()
+            guard let prompt else { _exit(1) }
+            guard confirmed else {
+                prompt.clear()
+                channel.stop(.cancelled)
+                _exit(1)
+            }
+            guard channel.state == .active, AskPass.path(of:owner) == main,
+                  prompt.submit(to:parent) else {
+                prompt.clear()
+                channel.stop(.unavailable)
+                _exit(1)
+            }
+            _exit(0)
+        }
+
+        // Do not leave an orphaned password window after the initiating job exits.
+        let timer = Timer(timeInterval:1,repeats:true) { _ in
+            MainActor.assumeIsolated {
+                guard getppid() == parent, AskPass.path(of:owner) == main, channel.state == .active else {
+                    windows.withdraw()
+                    _exit(1)
+                }
+            }
+        }
+        RunLoop.main.add(timer,forMode:.common)
+        withExtendedLifetime((prompt,front)) { app.run() }
+        prompt.onFinish?(false)
+        _exit(1)
     }
 }
