@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.3.2**
+**2026-12-18 · 0.3.3**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -99,6 +99,7 @@
 #### 關閉逾時與未儲存文件
 
 - 每個獲准關閉的 App 各自計時。從 Stein 開始處理該 App 的關閉要求起，所有主實例及輔助程式共用 **90 秒**。等待使用者按「關閉 App」的時間不計入。
+- 已獲准且收到退出要求的實例若在查核途中失去部分識別資訊，暫停後續關閉及升級，於原期限內最多用 0.5 秒重新查核。只有取得完整且一致的結果才能繼續。發現新實例、程序編號重用、識別資訊衝突或持續無法確認身分時，停止並延後受影響的更新。
 - 等待期間顯示剩餘工作類型與時間上限。到期仍未確認退出時，停止等待並將該目標標為關閉逾時。列出可查到的剩餘程序名稱，保留程式與對話框，禁止強制結束或自動回應，不開始該目標的升級。
 - 若 A 逾時，仍須保護 F。需要變更 F 的 B 延後 24 小時，A 留在失敗清單。A 之後才退出也不會自動續跑已失敗的升級。選擇「重試失敗項目」時重新查核，不自動重跑 B 或已成功的項目。
 - 若 A 已正常退出，接著才因下載或安裝失敗而停止，顯示 Homebrew 對 A 回報的錯誤。Homebrew 自行決定網路逾時和重試，90 秒僅適用於關閉程式。重新核對執行狀態、安裝紀錄及相依計畫。若沒有其他阻擋，B 可繼續升級 F。若 F 已完成升級則驗證結果，避免重複安裝。
@@ -304,6 +305,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 #### Quit timeouts and unsaved documents
 
 - Each approved app has one **90-second** deadline shared by all its main instances and helpers. The clock starts when Stein begins handling the quit request. Time spent waiting for approval is excluded.
+- If an approved instance loses identity fields after a quit request, pause further quits and upgrades. Allow up to 0.5 seconds within the original deadline for a fresh and complete observation. Continue only after verification. Stop and defer affected updates on a new instance, reused PID, conflicting identity or persistent uncertainty.
 - Show the wait and the deadline. If exit remains unconfirmed at the deadline, stop waiting and mark the target as timed out. Name remaining processes where possible. Leave the app and dialogs under user control. Never force quit, answer a dialog or start that upgrade.
 - If A times out, keep F protected. Defer B for 24 hours if it requires changing F. Keep A in the failed list. A late exit cannot resume the failed upgrade automatically. Retry Failed Items rechecks the plan without automatically retrying B or successful items.
 - If A has quit and its download or installation subsequently fails, display Homebrew’s error for A. Homebrew controls network timeouts and retries. The 90-second limit applies only to quitting. Recheck processes, receipts and the plan. If safe, continue with B and F. If F already changed, verify it before proceeding.

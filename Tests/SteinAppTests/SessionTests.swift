@@ -185,49 +185,58 @@ final class SessionTests: XCTestCase {
                 $0.bundleURL?.resolvingSymlinksInPath().path == root.path && !$0.isTerminated
             }
         }
-        func waitFor(_ count: Int) async throws {
+        @discardableResult func waitFor(_ count: Int) async throws -> [NSRunningApplication] {
             let end = ContinuousClock.now.advanced(by:.seconds(8))
             while ContinuousClock.now < end {
-                if instances().count == count && instances().allSatisfy(\.isFinishedLaunching) { return }
+                // Check and return the same snapshot. A second lookup can observe a different app set.
+                let live = instances()
+                if live.count == count && live.allSatisfy({
+                    $0.isFinishedLaunching && ProcessTable.member($0.processIdentifier) != nil
+                }) { return live }
                 try await Task.sleep(for:.milliseconds(100))
             }
             throw SteinError("Expected \(count) fixture processes, saw \(instances().count)")
         }
         defer { for instance in instances() { _ = instance.terminate() } }
-        let first = try await NSWorkspace.shared.openApplication(at:root,configuration:options)
-        try await waitFor(1)
-        let before = await controller.approvals(for:[item])
-        let firstApproval = try XCTUnwrap(before[item.id])
-        let original = try XCTUnwrap(firstApproval.owners.first)
-        XCTAssertEqual(original.pid,first.processIdentifier)
-        let second = try await NSWorkspace.shared.openApplication(at:root,configuration:options)
-        try await waitFor(2)
-        let held = await controller.quit(item,approved:firstApproval)
-        XCTAssertEqual(held,.keepSessions)
-        XCTAssertEqual(instances().count,2)
-        XCTAssertFalse(second.isTerminated)
-        let after = await controller.approvals(for:[item])
-        let group = try XCTUnwrap(after[item.id])
-        XCTAssertEqual(group.owners.count,2)
-        let message = controller.quitMessage(item,approved:group)
-        XCTAssertTrue(message.contains("2"))
-        XCTAssertTrue(message.contains(tr("90 秒","90 seconds")))
-        XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])
-        let action = await controller.quit(item,approved:group)
-        guard case .closed(let closed) = action else { return XCTFail("Unconfirmed quit: \(action)") }
-        try await waitFor(0)
-        let request = ReopenRequest(item:item,original:closed,upgraded:false)
-        let warnings = await controller.reopen([request])
-        XCTAssertTrue(warnings.isEmpty,warnings.description)
-        try await waitFor(1)
-        let reopened = try XCTUnwrap(instances().first)
-        XCTAssertNotEqual(reopened.processIdentifier,original.pid)
-        let repeatWarnings = await controller.reopen([request])
-        XCTAssertTrue(repeatWarnings.isEmpty,repeatWarnings.description)
-        XCTAssertEqual(instances().map(\.processIdentifier),[reopened.processIdentifier])
-        let single = await controller.approvals(for:[item])
-        let outcome = await controller.quit(item,approved:try XCTUnwrap(single[item.id]))
-        XCTAssertEqual(outcome,.closed(closed))
-        try await waitFor(0)
+        // The same fixture and launch registration must be idle before the next cycle.
+        let rounds = Int(ProcessInfo.processInfo.environment["STEIN_TEST_SESSION_ROUNDS"] ?? "1") ?? 1
+        for round in 1...min(max(rounds,1),40) {
+            let first = try await NSWorkspace.shared.openApplication(at:root,configuration:options)
+            try await waitFor(1)
+            let before = await controller.approvals(for:[item])
+            let firstApproval = try XCTUnwrap(before[item.id])
+            let original = try XCTUnwrap(firstApproval.owners.first)
+            XCTAssertEqual(original.pid,first.processIdentifier)
+            let second = try await NSWorkspace.shared.openApplication(at:root,configuration:options)
+            try await waitFor(2)
+            let held = await controller.quit(item,approved:firstApproval)
+            XCTAssertEqual(held,.keepSessions)
+            XCTAssertEqual(instances().count,2)
+            XCTAssertFalse(second.isTerminated)
+            let after = await controller.approvals(for:[item])
+            let group = try XCTUnwrap(after[item.id])
+            XCTAssertEqual(group.owners.count,2)
+            let message = controller.quitMessage(item,approved:group)
+            XCTAssertTrue(message.contains("2"))
+            XCTAssertTrue(message.contains(tr("90 秒","90 seconds")))
+            XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])
+            let action = await controller.quit(item,approved:group)
+            guard case .closed(let closed) = action else { return XCTFail("Round \(round) unconfirmed quit: \(action)") }
+            try await waitFor(0)
+            let request = ReopenRequest(item:item,original:closed,upgraded:false)
+            let warnings = await controller.reopen([request])
+            XCTAssertTrue(warnings.isEmpty,warnings.description)
+            let live = try await waitFor(1)
+            let reopened = try XCTUnwrap(live.first)
+            XCTAssertNotEqual(reopened.processIdentifier,original.pid)
+            XCTAssertNotEqual(reopened.processIdentifier,second.processIdentifier)
+            let repeatWarnings = await controller.reopen([request])
+            XCTAssertTrue(repeatWarnings.isEmpty,repeatWarnings.description)
+            XCTAssertEqual(instances().map(\.processIdentifier),[reopened.processIdentifier])
+            let single = await controller.approvals(for:[item])
+            let outcome = await controller.quit(item,approved:try XCTUnwrap(single[item.id]))
+            XCTAssertEqual(outcome,.closed(closed))
+            try await waitFor(0)
+        }
     }
 }

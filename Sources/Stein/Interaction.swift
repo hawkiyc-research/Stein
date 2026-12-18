@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import SteinCore
 import Darwin
+import OSLog
 
 @MainActor enum SteinWindow {
     static func make(size: CGSize, resize: Bool = false) -> NSWindow {
@@ -88,16 +89,19 @@ enum ProcessTable {
         return Member(parent:pid_t(info.pbi_ppid),started:Date(timeIntervalSince1970:seconds))
     }
 
-    static func members(_ executables: Set<String>) throws -> [String:[pid_t:Member]] {
+    struct Members: Sendable {
+        var known = [pid_t:Member]()
+        var unreadable = Set<pid_t>()
+    }
+
+    static func members(_ executables: Set<String>) throws -> [String:Members] {
         guard !executables.isEmpty else { return [:] }
-        var grouped = [String:[pid_t:Member]]()
-        var incomplete = Set<String>()
+        var grouped = [String:Members]()
         try scan { pid,path in
             guard executables.contains(path) else { return }
-            if let info = member(pid) { grouped[path,default:[:]][pid] = info }
-            else { incomplete.insert(path) }
+            if let info = member(pid) { grouped[path,default:Members()].known[pid] = info }
+            else { grouped[path,default:Members()].unreadable.insert(pid) }
         }
-        for path in incomplete { grouped[path] = [:] }
         return grouped
     }
 
@@ -293,8 +297,9 @@ enum ProcessTable {
             case .active(let found): owners = found
             case .ambiguous: continue
             }
-            let processes = owners.first.flatMap { families[$0.executable] } ?? [:]
-            guard let family = ProcessTable.family(processes,owners:owners) else { continue }
+            let processes = owners.first.flatMap { families[$0.executable] } ?? ProcessTable.Members()
+            guard processes.unreadable.isEmpty,
+                  let family = ProcessTable.family(processes.known,owners:owners) else { continue }
             let helpers = Set(apps.filter { app in
                 guard app.path.hasSuffix(".app"), app.started != nil, app.pid > 0,
                       let host = item.helperHost(for:app.path) else { return false }
@@ -331,15 +336,16 @@ enum ProcessTable {
         return app
     }
 
-    private func stillApproved(_ item: Item, _ approval: QuitApproval) async -> Bool {
-        var live = [pid_t:Date]()
+    private func checkQuit(_ item: Item, approval: QuitApproval, requested: Set<AppInstance>) async -> QuitCheck {
+        var group = ProcessTable.Members()
         if let path = approval.owners.first?.executable {
             guard let members = try? await Task.detached(priority:.utility,operation:{
                 try ProcessTable.members([path])
-            }).value, members[path]?.isEmpty != true else { return false }
-            live = members[path]?.mapValues(\.started) ?? [:]
+            }).value else { return .unreadable }
+            if let current = members[path] { group = current }
         }
-        return approval.permits(sessions(item),processes:live)
+        return QuitCheck.evaluate(approval,item:item,requested:requested,apps:instances(item),
+                                  live:group.known.mapValues(\.started),unreadable:group.unreadable)
     }
 
     func quit(_ item: Item, approved: QuitApproval) async -> ExitOutcome {
@@ -361,9 +367,19 @@ enum ProcessTable {
             }
         }
         defer { center.removeObserver(observer) }
+        var requested = Set<AppInstance>()
         func safe() async -> Bool {
-            let matches = await stillApproved(item,approved)
-            return matches && !watch.changed && !Task.isCancelled
+            let check = await QuitCheck.confirm(until:limit) {
+                guard !watch.changed else { return .changed }
+                let result = await self.checkQuit(item,approval:approved,requested:requested)
+                return watch.changed ? .changed : result
+            }
+            guard check == .confirmed, !watch.changed, !Task.isCancelled else {
+                let reason = watch.changed ? "launch" : Task.isCancelled ? "cancelled" : check.rawValue
+                Logger(subsystem:"app.stein.Stein",category:"Quit").info("Quit paused: \(reason, privacy: .public)")
+                return false
+            }
+            return true
         }
         guard await safe() else { return .keepSessions }
         guard approved.hasTargets else {
@@ -375,7 +391,6 @@ enum ProcessTable {
         } catch { return .refused }
         var original: ClosedApp?
         var desktop: Process?
-        var requested = false
         if let owner = approved.owners.first, sessions(item) != .none {
             original = await Task.detached(priority:.utility) { ClosedApp.capture(owner) }.value
             guard original != nil else {
@@ -396,14 +411,14 @@ enum ProcessTable {
                     let service = DesktopStop.process(for:binary)
                     do { try service.run() } catch { return .refused }
                     desktop = service
-                    requested = true
+                    requested = approved.owners
                 }
             } else {
                 for instance in approved.owners.sorted(by:{ $0.pid < $1.pid }) {
                     guard await safe() else { return .keepSessions }
                     guard ContinuousClock.now < limit else { return .timedOut }
                     guard let app = target(instance) else { continue }
-                    if app.terminate() { requested = true }
+                    if app.terminate() { requested.insert(instance) }
                     else if !app.isTerminated { return .refused }
                     await Task.yield()
                 }
@@ -419,7 +434,7 @@ enum ProcessTable {
                 guard let active = try? await remaining(item) else { return .refused }
                 guard await safe() else { return .keepSessions }
                 if active.isEmpty {
-                    if requested, let original { return .closed(original) }
+                    if !requested.isEmpty, let original { return .closed(original) }
                     return .stopped
                 }
                 // Allow the main app to tear down its own helpers before requesting normal exits.
@@ -444,10 +459,10 @@ enum ProcessTable {
         }
         guard await safe() else { return .keepSessions }
         guard let active = try? await remaining(item) else { return .refused }
-        let gone = requested && sessions(item) == .none && approved.owners.allSatisfy { target($0) == nil }
+        let gone = !requested.isEmpty && sessions(item) == .none && approved.owners.allSatisfy { target($0) == nil }
         if active.isEmpty && desktop?.isRunning != true {
             if gone, let original { return .closed(original) }
-            if !requested { return .stopped }
+            if requested.isEmpty { return .stopped }
         }
         let outcome = ExitOutcome.remaining(active,timedOut:!desktopFailed,mainExited:gone)
         if gone, let original { return .residual(original,outcome.message) }

@@ -16,6 +16,7 @@ Stein 是 macOS 的 Homebrew 更新工具。它會在背景檢查你選擇監控
 - 只有 macOS 回報需要核准時，Stein 才會提示你前往「系統設定 → 一般 → 登入項目」。按下提示可開啟該頁。切回 Stein 主視窗或監控選擇視窗時，提示會依系統狀態更新。手動停用的項目需由你重新允許。
 - 如果無法確認註冊，按提示重試。若登入服務檔案不完整，請重新安裝完整的 `Stein.app`。
 - 登入服務負責在登入時啟動 Stein，完成後就會結束。持續檢查更新的是 Stein 主程式。關閉主視窗後可在「活動監視器」搜尋 `Stein`，確認程式仍在執行。按 ⌘Q 會結束本次執行。
+- 「登入項目」頁面分成[登入時打開的項目與 App 背景活動](https://support.apple.com/zh-tw/guide/mac-help/mtusr003/mac)。Stein 透過背景服務 `SteinLogin` 啟動。請查看背景活動區的開關，無需再按「＋」加入主程式，否則登入時可能會打開主視窗。
 
 ### 更新與提醒
 
@@ -84,6 +85,8 @@ STEIN_LOCAL_CHECK=1 swift test
 
 在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證多實例、內嵌與同目錄的輔助程式、拒絕退出、途中新增實例和單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章、停止工具與執行中實例的分組，不會啟停 Docker。
 
+可加上 `STEIN_TEST_SESSION_ROUNDS=40` 重複驗證同一個測試 App 的雙實例退出和單次重開。預設執行 1 輪，最多 40 輪。`swift test --filter QuitCheckTests` 則可模擬退出期間讀取到不完整的程序資訊，無需開啟任何 App。
+
 若要實測 90 秒關閉期限，可執行 `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests`。測試會讓一個輔助程式拒絕退出，確認主程式關閉後，Stein 仍等到期限才回報逾時。一般測試使用較短的模擬期限。
 
 請參閱[產品需求與驗收規格](Design/Stein-requirements.md)及[介面設計](Design/Stein-interface.md)。
@@ -106,6 +109,7 @@ Stein checks selected Homebrew apps, command-line tools and libraries for update
 - Stein offers a link to System Settings → General → Login Items only when macOS reports that approval is required. The notice refreshes when you return to the home window or monitoring picker. Only you can re-enable an item you disabled in System Settings.
 - If Stein cannot confirm registration, click the notice to retry. If login files are missing or invalid, reinstall the complete `Stein.app` bundle.
 - The login agent starts Stein at login and then exits. The main app handles ongoing checks. After closing the home window, look for `Stein` in Activity Monitor to confirm it is still running. Pressing ⌘Q ends the current session.
+- System Settings separates [Open at Login and App Background Activity](https://support.apple.com/guide/mac-help/mtusr003/mac). Stein starts through its background agent, `SteinLogin`. Check the background activity section. Adding the main app with the plus button is unnecessary and may open its home window at login.
 
 ### Updates and reminders
 
@@ -173,6 +177,8 @@ STEIN_LOCAL_CHECK=1 swift test
 ```
 
 On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and tests multiple instances, embedded and adjacent helpers, refusal, new launches during shutdown and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature, stop tool and active instance grouping without starting or stopping Docker.
+
+Set `STEIN_TEST_SESSION_ROUNDS=40` to repeat the two-instance quit and single relaunch cycle for the same fixture. The default is one cycle and the limit is 40. Run `swift test --filter QuitCheckTests` to simulate incomplete process information during shutdown without launching an app.
 
 Run `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests` to exercise the full 90-second deadline. A fixture helper refuses to exit after its main app closes. The test confirms that Stein waits for the shared deadline before reporting the timeout. Routine tests use a shorter deadline.
 
