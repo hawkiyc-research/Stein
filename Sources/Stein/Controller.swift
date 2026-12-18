@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ServiceManagement
+import OSLog
 import SteinCore
 
 enum Screen: Equatable {
@@ -28,7 +29,7 @@ enum Screen: Equatable {
     var selectable: Set<String> { Set(available.map(\.id)).subtracting(manualIDs) }
     @Published var batch = BatchResult()
     @Published var warning = ""
-    @Published var loginNotice = ""
+    @Published private(set) var loginNotice: LoginAgent.Notice?
     @Published var reminder = Reminder.day
     @Published var updating = false
     @Published var preferences = Preferences()
@@ -45,10 +46,10 @@ enum Screen: Equatable {
     private var needsWake = false
     private var abortView = false
     private var loadingError = false
-    private var attemptedLogin = false
+    private var login = LoginAgent.bundled()
+    private let log = Logger(subsystem:"app.stein.Stein",category:"Background")
     private var pendingPicker = false
     private var loadingPicker = false
-    private let service = SMAppService.agent(plistName: "app.stein.Stein.login.plist")
     var duringSetup: Bool { !preferences.configured }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -64,7 +65,7 @@ enum Screen: Equatable {
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         loadSettings()
         if loadingError { return }
-        if !CommandLine.arguments.contains("--background") { configureLogin() }
+        if !CommandLine.arguments.contains("--background") { checkLogin(registerIfMissing:true) }
         if duringSetup { picker() }
         else if CommandLine.arguments.contains("--background") { beginCheck(foreground: false) }
         else { present(.home) }
@@ -85,26 +86,25 @@ enum Screen: Equatable {
         do { preferences = try store.load(); loadingError = false }
         catch { loadingError = true; showError(error) }
     }
-    private func configureLogin() {
-        guard !attemptedLogin else { return }
-        attemptedLogin = true
-        let registered = UserDefaults.standard.bool(forKey:"registeredLogin")
-        if service.status == .notRegistered && !registered {
-            do { try service.register() }
-            catch { loginNotice = tr("無法註冊登入啟動。", "Could not register at login. ") + error.localizedDescription; return }
-        }
-        if service.status == .enabled || service.status == .requiresApproval {
-            UserDefaults.standard.set(true, forKey:"registeredLogin")
-        }
-        if service.status != .enabled {
-            loginNotice = tr("請在「系統設定」允許 Stein 於背景執行。", "Allow Stein to run in the background in System Settings.")
-        }
+    private func checkLogin(registerIfMissing: Bool) {
+        #if DEBUG
+        if rendering { return }
+        #endif
+        let notice = login.check(registerIfMissing:registerIfMissing)
+        if notice != loginNotice { loginNotice = notice }
     }
-    func openLoginSettings() { SMAppService.openSystemSettingsLoginItems() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if screen == .home || screen == .picker { checkLogin(registerIfMissing:false) }
+    }
+    func resolveLoginNotice() {
+        checkLogin(registerIfMissing:true)
+        if loginNotice == .approval { SMAppService.openSystemSettingsLoginItems() }
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let front = prompts.last { front.window.makeKeyAndOrderFront(nil); return false }
         if screen != .idle { main?.makeKeyAndOrderFront(nil); return false }
         if loadingError { loadSettings(); if loadingError { return false } }
+        checkLogin(registerIfMissing:true)
         if duringSetup { picker() } else { present(.home) }
         return false
     }
@@ -185,6 +185,7 @@ enum Screen: Equatable {
         }
         timer = t
         RunLoop.main.add(t, forMode: .common)
+        log.info("Background timer scheduled in \(Int(t.fireDate.timeIntervalSinceNow), privacy: .public) seconds")
     }
     private func finishRead() {
         inFlight = false

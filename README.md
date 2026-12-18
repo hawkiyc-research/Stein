@@ -7,9 +7,15 @@ Stein 是 macOS 的 Homebrew 更新工具。它會在背景檢查你選擇監控
 ### 安裝與第一次使用
 
 1. 需要 macOS 14 以上與已安裝的 [Homebrew](https://brew.sh/)。Stein 優先使用 `/opt/homebrew`，其次為 `/usr/local`。每次只管理一個安裝位置。
-2. 把 `Stein.app` 放到「應用程式」後開啟。第一次手動啟動時會透過 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 註冊使用者登入服務。若系統要求核准，請在「系統設定 → 一般 → 登入項目」允許 Stein 在背景執行。
+2. 把 `Stein.app` 放到「應用程式」後開啟。Stein 會透過 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 檢查登入服務。若找不到登錄紀錄，手動開啟時會嘗試註冊，再向 macOS 確認結果。
 3. 在「監控項目選擇」勾選想追蹤的項目，按「確定」。清單會保存在本機。第一次未確認就關閉時，下次開啟會再問。按「全不選」再確認可持續暫停檢查，期間也不詢問新安裝項目。
 4. 再次開啟 Stein 可重新選擇監控清單或手動檢查。手動檢查包含已延後提醒的項目。介面跟隨系統，中文使用繁體中文，其他語言使用英文。背景執行時不占用 Dock 或選單列。
+
+### 確認背景執行
+
+- 只有 macOS 回報需要核准時，Stein 才會提示你前往「系統設定 → 一般 → 登入項目」。按下提示可開啟該頁。切回 Stein 主視窗或監控選擇視窗時，提示會依系統狀態更新。手動停用的項目需由你重新允許。
+- 如果無法確認註冊，按提示重試。若登入服務檔案不完整，請重新安裝完整的 `Stein.app`。
+- 登入服務負責在登入時啟動 Stein，完成後就會結束。持續檢查更新的是 Stein 主程式。關閉主視窗後可在「活動監視器」搜尋 `Stein`，確認程式仍在執行。按 ⌘Q 會結束本次執行。
 
 ### 更新與提醒
 
@@ -91,9 +97,15 @@ Stein checks selected Homebrew apps, command-line tools and libraries for update
 ### Installation and first launch
 
 1. Use macOS 14 or later with [Homebrew](https://brew.sh/). Stein checks `/opt/homebrew` first and then `/usr/local`. It manages one prefix at a time.
-2. Place `Stein.app` in Applications and open it. The first manual launch registers a per-user login agent through [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice). If macOS requests approval, allow Stein to run in the background in System Settings → General → Login Items.
+2. Place `Stein.app` in Applications and open it. Stein checks its login agent through [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice). When the registration is missing, a manual launch attempts registration and checks the result with macOS.
 3. In Items to Monitor, select packages and click OK to save the selection locally. Closing before the first confirmation leaves setup pending. Confirming Deselect All pauses checks and new installation prompts until you change the selection.
 4. Reopen Stein to edit the list or check manually, including snoozed items. Chinese system languages use Traditional Chinese. All others use English. Stein stays out of the Dock and menu bar in the background.
+
+### Checking background operation
+
+- Stein offers a link to System Settings → General → Login Items only when macOS reports that approval is required. The notice refreshes when you return to the home window or monitoring picker. Only you can re-enable an item you disabled in System Settings.
+- If Stein cannot confirm registration, click the notice to retry. If login files are missing or invalid, reinstall the complete `Stein.app` bundle.
+- The login agent starts Stein at login and then exits. The main app handles ongoing checks. After closing the home window, look for `Stein` in Activity Monitor to confirm it is still running. Pressing ⌘Q ends the current session.
 
 ### Updates and reminders
 

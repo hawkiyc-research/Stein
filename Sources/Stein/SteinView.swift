@@ -41,10 +41,16 @@ struct SteinView: View {
             Banner(title:title,subtitle:subtitle,compact:![Screen.selection,.progress,.picker].contains(screen))
             Surface { content }
                 .padding(.horizontal,13).padding(.top,12)
-            if [.picker,.home].contains(screen) && !model.loginNotice.isEmpty {
-                Button(action:model.openLoginSettings) {
-                    Label(model.loginNotice,systemImage:"gearshape").lineLimit(2)
-                }.buttonStyle(.plain).foregroundStyle(Color.cream).padding(.horizontal,12).padding(.top,6)
+            if [.picker,.home].contains(screen), let notice = model.loginNotice {
+                Group {
+                    if notice == .incomplete {
+                        Label(notice.text,systemImage:"exclamationmark.triangle")
+                    } else {
+                        Button(action:model.resolveLoginNotice) {
+                            Label(notice.text,systemImage:notice == .approval ? "gearshape" : "arrow.clockwise")
+                        }.buttonStyle(.plain)
+                    }
+                }.lineLimit(2).foregroundStyle(Color.cream).padding(.horizontal,12).padding(.top,6)
             }
             HStack(spacing:12) { buttons }.padding(.horizontal,18).frame(height:73)
         }

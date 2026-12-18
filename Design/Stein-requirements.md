@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.3.1**
+**2026-12-18 · 0.3.2**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -193,6 +193,8 @@
 - 核對 Homebrew、執行中程式與 macOS 登錄的 App 路徑。相同識別碼的不同實體安裝會阻止該項升級，忽略已失效登錄與同一檔案的別名。升級後核對收據、實際路徑及版本，保留使用者設定。
 
 **macOS 行為。** 以原生 Swift、AppKit、SwiftUI 與 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 處理背景工作與前景視窗。使用者層級的背景服務會在[登入](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29)後運行，系統授權由使用者控制。透過[喚醒事件](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification)和持久化提醒處理睡眠或關機錯過的時間。鎖定期間避免顯示視窗。macOS [保留前景焦點決定權](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation)，無法取得時建議顯示 Dock 圖示並請求注意。
+
+**登入服務驗收。** 手動開啟時先驗證內附登入服務檔案。系統回報未註冊或找不到服務時，嘗試註冊一次並重新讀取狀態。只有 `requiresApproval` 顯示前往「系統設定」的提示，已啟用時隱藏提示。未能確認註冊時提供重試，缺少檔案時提示重新安裝。切回主視窗或監控選擇頁時只查詢狀態。不得覆蓋使用者已停用的權限。
 
 **安全與資源。** [送出結束要求](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29)後，以[實際退出狀態](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated)確認結果。[儲存文件流程](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29)可能延遲或取消退出。已送出的退出要求由目標程式處理，Stein 逾時只能停止等待。Apple 說明 App Sandbox 內的程式無法用此 API 結束其他 App，目前的本機版本未啟用 App Sandbox。[一般結束通知](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification)可能漏掉背景 App。遇到無法安全處理的 CLI 工作、服務或不明程序，保留正在使用的相依套件並依第 3 節區分延後與失敗。保留服務原啟動設定，不強制停止工作。套件管理器共用安裝目錄及鎖，寫入操作需協調，獨立查詢可在限制資源下並行。使用真實進度，無可用百分比時顯示階段。預設資料留在本機，更新檢查會聯絡 Homebrew、現有 Tap 和必要的上游來源。無須自建伺服器，本機建置預設採用臨時簽章。
 
@@ -396,6 +398,8 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 - Compare the Homebrew paths, running apps and macOS registrations. Distinct installations of one bundle ID block that upgrade. Ignore stale registrations and aliases of the same file. Verify receipt, path and version after upgrading and preserve user settings.
 
 **macOS behavior.** Use native Swift, AppKit, SwiftUI and [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) for the UI and background work. User-level services run after [login](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29) subject to approval. Combine persisted deadlines with [wake events](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification) to recover missed work. Avoid displaying over a locked screen. [macOS controls activation](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation). If focus is unavailable, show the Dock icon and request attention.
+
+**Login service acceptance.** On manual launch, validate the bundled agent files. For an unregistered or missing service, attempt registration once and read back the status. Only `requiresApproval` links to System Settings. Hide the notice when enabled. Offer a retry if registration is unconfirmed and recommend reinstalling if files are missing. Refresh the status without registering on return to the home window or picker. Respect approval revoked by the user.
 
 **Safety and resources.** Check [actual exit](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated) after [requesting normal termination](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29). [Document saving](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29) can delay or cancel termination. The target controls a pending request. Stein can stop waiting when the deadline expires. Apple documents that sandboxed apps cannot use this API to quit other apps. Local builds run outside App Sandbox. [Ordinary termination notifications](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification) can omit background apps. For CLI jobs, services or unknown processes that cannot be stopped safely, protect in-use dependencies and distinguish deferrals from failures as in section 3. Let independent targets proceed. Preserve service startup settings. Coordinate writes that share the Homebrew prefix and locks. Bound concurrent independent reads. Show actual phases where percentages are unavailable. Keep state local, with checks contacting Homebrew, existing taps and necessary upstream sources. There is no need for a custom server. Local builds use ad hoc signing by default.
 
