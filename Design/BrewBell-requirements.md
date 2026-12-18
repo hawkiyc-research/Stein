@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.1.0**
+**2026-12-18 · 0.2.0**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -64,7 +64,7 @@
 
 **清單分組建議。** 選擇頁可按 Cask、直接安裝的 Formula、相依套件分組，讓使用者在同一份清單中選擇。分組只影響顯示，不推定使用者已同意更新。
 
-**原生介面。** 所有檢查、更新、錯誤及重試都在原生 GUI 內完成，Stein 不開啟 Terminal、iTerm 或嵌入式終端機。需要授權時使用系統提供的安全介面，無法處理則顯示原因並暫停該項，不代收密碼。
+**原生介面。** Stein 使用原生 GUI，不會開啟終端機、代收密碼或提升自身權限。檢查已安裝的移除規則與新版安裝需求。需要 sudo 的項目仍可監控，更新清單以鎖頭、原因和可複製的單項指令呈現。使用者自行在終端機執行 brew，由 Homebrew 在需要時要求授權。若執行期間才辨識出需求，在進度頁顯示相同指引。
 
 ### 3. 更新與提醒視窗
 
@@ -73,7 +73,7 @@
 | 語言 | 跟隨 macOS 主要語言。中文使用繁體中文，英文及其他語言使用英文。沒有語言選單。 |
 | 背景 | 在「系統設定」的背景活動清單可辨認 Stein。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
 | 開機與喚醒 | 遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
-| 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列有勾選框、名稱、最新可用版本。左下「全選」「全不選」，右下「取消」「更新」。 |
+| 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列顯示名稱與最新版本，可由 Stein 升級的項目提供勾選框。「全選」略過需要手動更新的項目。左下「全選」「全不選」，右下「取消」「更新」。 |
 | 「更新」按鈕 | 沒有勾選任何項目時，「更新」立即反灰且不能送出。按「全不選」或手動取消最後一項勾選都適用。重新勾選至少一項才恢復可按。僅取消勾選不會關閉視窗或開啟提醒。 |
 | 取消 | 「取消」在零項勾選時仍可按。按「取消」或選擇視窗的紅色關閉鈕會關閉清單，再開提醒視窗。 |
 | 提醒 | 使用下拉選單與右下角「確定」。按確定儲存選擇。按紅色關閉鈕一律套用 24 小時，即使下拉選單曾改成別的選項。退回背景，隱藏 Dock 圖示。 |
@@ -97,9 +97,16 @@
 #### 關閉逾時與未儲存文件
 
 - 每個獲准關閉的程式各自計時。從發出正常退出要求起算，使用者尚未按「關閉 App」時不計時。上限為 **60 秒**。
-- 等待期間提示使用者檢查儲存對話框。到期仍未確認退出時，停止等待並將該目標標為「失敗（關閉逾時）」。保留程式與對話框供使用者處理，禁止強制結束或自動回應，也不開始該目標的升級。
+- 等待期間顯示剩餘工作類型與時間上限。到期仍未確認退出時，停止等待並將該目標標為關閉逾時。列出可查到的剩餘程序名稱，保留程式與對話框，禁止強制結束或自動回應，不開始該目標的升級。
 - 若 A 逾時，仍須保護 F。需要變更 F 的 B 延後 24 小時，A 留在失敗清單。A 之後才退出也不會自動續跑已失敗的升級。選擇「重試失敗項目」時重新查核，不自動重跑 B 或已成功的項目。
 - 若 A 已正常退出，接著才因下載或安裝失敗而停止，顯示 Homebrew 對 A 回報的錯誤。Homebrew 自行決定網路逾時和重試，60 秒僅適用於關閉程式。重新核對執行狀態、安裝紀錄及相依計畫。若沒有其他阻擋，B 可繼續升級 F。若 F 已完成升級則驗證結果，避免重複安裝。
+
+#### 多個工作階段與重開
+
+- 單一 App 實例有多個視窗、專案或連線時，關閉前提醒使用者保存工作。由 App 自行還原工作階段。禁止重播命令、啟動參數與連線資訊。
+- 多個獨立實例、相同識別碼的其他安裝或確認期間變更的實例都要保留。延後受影響的更新 24 小時，保護共用相依套件。內嵌輔助程序仍須退出，不當成另一份可重開的 App。
+- Docker Desktop 在使用者同意後，以經簽章驗證的內建停止工具正常退出。提醒本機容器可能中斷，命令與退出查核共用 60 秒，不強制停止。
+- 本批所有更新處理完畢後，僅重開 Stein 要求且確認已退出的 App。成功升級須核對已驗證的安裝、路徑、識別碼與簽章身分。失敗與延後時只允許完整、未改變的原版。已在執行的 App 不再啟動。重開警告與更新失敗分開記錄，禁止因重開失敗重裝成功項目。
 
 #### 各視窗何時退回背景並隱藏 Dock 圖示
 
@@ -156,7 +163,9 @@
 | 本批更新全部驗證成功後，在「更新進度」按「確定」 | 直接退回背景、隱藏 Dock 圖示，不再開啟完成視窗 |
 | 前景檢查無更新，在結果視窗按「確定」 | 退回背景、隱藏 Dock 圖示。相同結果在背景檢查時不彈窗 |
 | 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
-| 任一已監控項目更新時失敗 | 不開啟終端機。顯示可讀的錯誤與重試選項，成功後才可按「確定」 |
+| 一般更新失敗，同批另有需 sudo 的項目 | 僅一般失敗可重試。需 sudo 的項目顯示可複製指令，維持「確定」反灰，提供「稍後處理」 |
+| 同時執行兩個相同 App 的實例 | 兩個都保留。剩單一實例時可經同意正常關閉，整批結束後重開一次 |
+| 關閉後更新失敗或被延後 | 驗證原版完整時重開。檔案缺損、簽章或版本改變時保留警告，不執行 |
 | A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 背景查詢完成，保持安靜 |
 | A 升到 0.0.4，B、C 也仍未更新 | 列 A、B、C |
 | 另一個已監控項目 D 首次可更新 | 列 A、B、C、D |
@@ -252,7 +261,7 @@ The **monitoring list** controls which installed items can trigger checks and re
 
 **Suggested grouping.** Separate casks, requested formulae and dependencies. Grouping affects display only and grants no permission to upgrade.
 
-**Native interface.** All checks, updates, errors and retries use native windows. Stein never opens Terminal, iTerm or an embedded terminal. Use system authorization UI when available. If a prompt cannot be handled safely, explain why and hold the affected item without collecting passwords.
+**Native interface.** Stein uses native windows and never opens a terminal, collects credentials or elevates itself. Check installed removal rules and incoming installation requirements. Keep monitoring available for upgrades requiring sudo. Display a lock, an explanation and a selectable single-target command. Users run brew in Terminal and respond to Homebrew’s authorization prompt. Provide the same guidance if installation reveals the requirement later.
 
 ### 3. Update and reminder windows
 
@@ -261,7 +270,7 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Language | Follow the primary macOS language. Use Traditional Chinese for Chinese and English for all other languages. Provide no separate language setting. |
 | Background | Stein is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
 | Startup and wake | Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
-| Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Include a checkbox, name and available version per item. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
+| Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Show each name and available version. Provide checkboxes for eligible updates. Select All skips manual updates. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
 | Update button | Disable Update immediately when no items are checked, whether the user clicks Deselect All or clears the last checkbox. Prevent submission until at least one item is checked again. Clearing the selection alone keeps the window open without showing a reminder. |
 | Cancel | Cancel remains available with zero items checked. Cancel and the red window close control both dismiss selection and open the reminder dialog. |
 | Reminder | Show a dropdown with OK at bottom right. OK saves the selection. Closing with the red button always uses 24 hours, even if another option was highlighted. Return to the background and hide the Dock icon. |
@@ -285,9 +294,16 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 #### Quit timeouts and unsaved documents
 
 - Track a separate deadline for each approved quit request. Start it when sending the normal quit request. Time spent awaiting the user's decision to click Quit App does not count. Each app has a **60-second** deadline.
-- Prompt the user to check for save dialogs while waiting. If exit remains unconfirmed at the deadline, stop waiting and mark that target “Failed (quit timed out)”. Leave the app and its dialogs under the user's control. Never force quit, answer a dialog or start that target's upgrade.
+- Show the wait and the deadline. If exit remains unconfirmed at the deadline, stop waiting and mark the target as timed out. Name remaining processes where possible. Leave the app and dialogs under user control. Never force quit, answer a dialog or start that upgrade.
 - If A times out, keep F protected. Defer B for 24 hours if it requires changing F. Keep A in the failed list. A late exit cannot resume the failed upgrade automatically. Retry Failed Items rechecks the plan without automatically retrying B or successful items.
 - If A has quit and its download or installation subsequently fails, display Homebrew’s error for A. Homebrew controls network timeouts and retries. The 60-second limit applies only to quitting. Recheck processes, receipts and the plan. If safe, continue with B and F. If F already changed, verify it before proceeding.
+
+#### Multiple sessions and relaunch
+
+- Warn before quitting a single instance with multiple windows, projects or connections. The app handles restoration. Never replay commands, original arguments or connection details.
+- Preserve independent instances, alternate installations with the same identity, and instances changed since approval. Defer affected updates for 24 hours and protect shared dependencies. Embedded helpers must exit and are never launched as separate apps.
+- With approval, stop Docker Desktop using its verified bundled tool. Warn about local container interruption. The command and exit verification share one 60-second deadline without force.
+- When the batch ends, only reopen apps Stein requested and confirmed had exited. For upgraded apps, verify the installation, path, identity and signing continuity. After failure or deferral, require an intact unchanged original. Avoid duplicate launches. Separate launch warnings from upgrade failures so completed installations are never repeated for a launch warning.
 
 #### When each window returns Stein to the background and hides the Dock icon
 
@@ -344,7 +360,9 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Click OK in update progress after all upgrades in the batch are verified | Return to the background and hide the Dock icon without opening a separate completion window |
 | Click OK after a foreground check finds no updates | Return to the background and hide the Dock icon. The same result during a background check opens no window |
 | Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
-| Any monitored upgrade fails | Do not open a terminal. Present a readable error and retry options. Enable OK only after success |
+| A regular failure and a sudo requirement in one batch | Only the regular failure offers retry. Show a selectable command for manual updates, disable OK and offer Handle Later |
+| Two independent instances of one app | Preserve both. Once only one remains, allow an approved normal quit and reopen it once at the end of the batch |
+| Upgrade fails or gets deferred after quit | Reopen an intact original. Show a warning without launching on missing files, a changed signature or a different version |
 | Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Run the check silently |
 | A reaches 0.0.4 and B and C remain outdated | Show A, B and C |
 | A separate monitored item D becomes upgradable | Show A, B, C and D |
