@@ -9,7 +9,8 @@ let package = Package(
         .target(name: "SteinAuthorization"),
         .executableTarget(name: "SteinAskPass", dependencies: ["SteinAuthorization"]),
         .target(name: "SteinCore", dependencies: ["SteinAuthorization"]),
-        .executableTarget(name: "Stein", dependencies: ["SteinCore","SteinAuthorization"]),
+        .target(name: "SteinPermissions"),
+        .executableTarget(name: "Stein", dependencies: ["SteinCore","SteinAuthorization","SteinPermissions"]),
         .executableTarget(name: "SteinLogin"),
         .testTarget(name: "SteinCoreTests", dependencies: ["SteinCore","SteinAuthorization"]),
         .testTarget(name: "SteinAppTests", dependencies: ["Stein","SteinCore","SteinAuthorization"])

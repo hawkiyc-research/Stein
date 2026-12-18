@@ -1,17 +1,17 @@
 import AppKit
 import SwiftUI
-import ServiceManagement
 import OSLog
 import SteinCore
 
 enum Screen: Equatable {
-    case home, loading, picker, checking, selection, reminder, progress, current, error, idle
+    case home, loading, picker, paused, checking, selection, reminder, progress, current, error, idle
     var size: CGSize {
         switch self {
         case .picker: return CGSize(width: 770, height: 645)
         case .selection: return CGSize(width: 740, height: 545)
         case .progress: return CGSize(width: 740, height: 576)
-        case .home: return CGSize(width: 595, height: 310)
+        case .home: return CGSize(width: 652, height: 466)
+        case .paused: return CGSize(width: 560, height: 333)
         case .reminder: return CGSize(width: 550, height: 305)
         case .error: return CGSize(width: 620, height: 400)
         default: return CGSize(width: 560, height: 290)
@@ -29,15 +29,14 @@ enum Screen: Equatable {
     var selectable: Set<String> { Set(available.map(\.id)).subtracting(manualIDs) }
     @Published var batch = BatchResult()
     @Published var warning = ""
-    @Published private(set) var loginNotice: LoginAgent.Notice?
+    let permissions: PermissionMonitor
     @Published var reminder = Reminder.day
     @Published var updating = false
     @Published var pendingAuthorization: String?
     var authorizationWindows = AuthorizationWindows()
     @Published var preferences = Preferences()
     private var candidates: [Update] = []
-    private let store = PreferenceFile(url: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Stein/monitoring.json"))
+    private let store: PreferenceFile
     private(set) var main: NSWindow?
     var prompts: [PromptWindow] = []
     private var timer: Timer?
@@ -48,11 +47,17 @@ enum Screen: Equatable {
     private var needsWake = false
     private var abortView = false
     private var loadingError = false
-    private var login = LoginAgent.bundled()
     private let log = Logger(subsystem:"app.stein.Stein",category:"Background")
     private var pendingPicker = false
     private var loadingPicker = false
     var duringSetup: Bool { !preferences.configured }
+
+    init(permissions: PermissionMonitor? = nil, store: PreferenceFile? = nil) {
+        self.permissions = permissions ?? .bundled()
+        self.store = store ?? PreferenceFile(url:FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
+            .appendingPathComponent("Stein/monitoring.json"))
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
@@ -68,7 +73,7 @@ enum Screen: Equatable {
         center.addObserver(self, selector:#selector(activeSpaceChanged), name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
         loadSettings()
         if loadingError { return }
-        if !CommandLine.arguments.contains("--background") { checkLogin(registerIfMissing:true) }
+        if !CommandLine.arguments.contains("--background") { permissions.registerLoginIfMissing() }
         if duringSetup { picker() }
         else if CommandLine.arguments.contains("--background") { beginCheck(foreground: false) }
         else { present(.home) }
@@ -89,21 +94,21 @@ enum Screen: Equatable {
         do { preferences = try store.load(); loadingError = false }
         catch { loadingError = true; showError(error) }
     }
-    private func checkLogin(registerIfMissing: Bool) {
+    private func resumeMonitoring() {
         #if DEBUG
         if rendering { return }
         #endif
-        let notice = login.check(registerIfMissing:registerIfMissing)
-        if notice != loginNotice { loginNotice = notice }
+        guard let main, !sleeping, !NSApp.isHidden, !main.isMiniaturized,
+              screen != .idle, screen != .paused else { return }
+        permissions.start(mayRequest:preferences.enabled && (screen == .home || screen == .selection))
     }
     func applicationDidBecomeActive(_ notification: Notification) {
         showPendingWindows()
-        if screen == .home || screen == .picker { checkLogin(registerIfMissing:false) }
+        resumeMonitoring()
     }
-    func resolveLoginNotice() {
-        checkLogin(registerIfMissing:true)
-        if loginNotice == .approval { SMAppService.openSystemSettingsLoginItems() }
-    }
+    func applicationDidHide(_ notification: Notification) { permissions.stop() }
+    func applicationDidUnhide(_ notification: Notification) { resumeMonitoring() }
+    func applicationWillTerminate(_ notification: Notification) { permissions.stop() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if let anchor = main ?? prompts.first?.window {
             // Ask AppKit to visit the existing Space. Never relocate or recreate the window.
@@ -114,7 +119,7 @@ enum Screen: Equatable {
             return false
         }
         if loadingError { loadSettings(); if loadingError { return false } }
-        checkLogin(registerIfMissing:true)
+        permissions.registerLoginIfMissing()
         if duringSetup { picker() } else { present(.home) }
         return false
     }
@@ -130,7 +135,11 @@ enum Screen: Equatable {
     }
 
     @objc private func activeSpaceChanged() { showPendingWindows() }
-    func windowDidDeminiaturize(_ notification: Notification) { showPendingWindows() }
+    func windowDidMiniaturize(_ notification: Notification) { permissions.stop() }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        showPendingWindows()
+        resumeMonitoring()
+    }
 
     func showPendingWindows() {
         guard let anchor = main ?? prompts.first?.window,
@@ -151,6 +160,7 @@ enum Screen: Equatable {
         let resize = [Screen.selection,.progress,.picker,.error].contains(page)
         let window = main ?? SteinWindow.make(size:page.size,resize:resize)
         if screen != page || first {
+            permissions.stop()
             window.contentView = nil
             screen = page
             if !first { SteinWindow.resize(window,to:page.size,resizable:resize) }
@@ -165,6 +175,7 @@ enum Screen: Equatable {
             window.makeKeyAndOrderFront(nil)
         }
         showPendingWindows()
+        resumeMonitoring()
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !updating, prompts.isEmpty else { return false }
@@ -179,6 +190,7 @@ enum Screen: Equatable {
         return false
     }
     func hide() {
+        permissions.stop()
         authorizationWindows.finish()
         main?.orderOut(nil)
         main?.delegate = nil
@@ -199,9 +211,14 @@ enum Screen: Equatable {
         do { try store.save(settings); preferences = settings; return true }
         catch { showError(error); return false }
     }
-    @objc private func sleep() { sleeping = true; timer?.invalidate() }
+    @objc private func sleep() {
+        sleeping = true
+        timer?.invalidate()
+        permissions.stop()
+    }
     @objc private func wake() {
         sleeping = false
+        resumeMonitoring()
         if inFlight || screen != .idle { needsWake = true; return }
         beginCheck(foreground: false)
     }
@@ -250,15 +267,18 @@ enum Screen: Equatable {
         }
     }
     func confirmPicker() {
-        let first = duringSetup
+        guard screen == .picker else { return }
         var edited = preferences
         edited.confirm(installed, selection: checked)
         guard save(edited) else { return }
-        if first || !edited.enabled { hide() }
-        if edited.enabled { beginCheck(foreground: !first) }
+        present(edited.enabled ? .home : .paused)
     }
     func checkManually() {
-        guard preferences.enabled else { return }
+        guard screen == .home, preferences.enabled else { return }
+        permissions.validate { [weak self] in self?.beginManualCheck() }
+    }
+    private func beginManualCheck() {
+        guard screen == .home, preferences.enabled, !sleeping else { return }
         if inFlight {
             guard !loadingPicker else { picker(); return }
             abortView = false
@@ -270,7 +290,8 @@ enum Screen: Equatable {
         #if DEBUG
         if rendering { return }
         #endif
-        guard preferences.enabled, !updating, !sleeping, !inFlight else { return }
+        guard preferences.enabled, !updating, !sleeping, !inFlight,
+              foreground ? permissions.canProceed : screen == .idle else { return }
         timer?.invalidate()
         inFlight = true
         manual = foreground; abortView = false
@@ -342,7 +363,17 @@ enum Screen: Equatable {
         #if DEBUG
         if rendering { return }
         #endif
-        guard !updating else { return }
+        guard !updating, screen == (retry ? .progress : .selection) else { return }
+        let submitted = checked
+        permissions.validate { [weak self] in
+            // Do not install a selection that changed while macOS was being queried.
+            guard let self, retry || self.checked == submitted else { return }
+            self.beginUpgrade(retry:retry)
+        }
+    }
+    private func beginUpgrade(retry: Bool) {
+        guard !updating, !sleeping, preferences.enabled, permissions.canProceed,
+              screen == (retry ? .progress : .selection) else { return }
         let targets = retry ? batch.failures : available.filter { checked.contains($0.id) && !manualIDs.contains($0.id) }
         guard !targets.isEmpty else { return }
         if !retry {

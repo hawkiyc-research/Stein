@@ -5,6 +5,20 @@ import SteinCore
 
 @MainActor enum PreviewRunner {
     // Exercise the real views with isolated data. Never register a login agent or run brew.
+    // The detached process scan and AppKit window ordering can outlast one frame.
+    private static func waitForPrompts(_ count: Int, in model: Controller) async throws {
+        let start = ContinuousClock.now
+        let deadline = start.advanced(by:.seconds(3))
+        while model.prompts.count < count && ContinuousClock.now < deadline {
+            try await Task.sleep(for:.milliseconds(5))
+        }
+        let elapsed = start.duration(to:.now)
+        print("Prompt count / time: \(model.prompts.count) / \(elapsed)")
+        guard model.prompts.count == count else {
+            throw SteinError("Expected \(count) prompts, found \(model.prompts.count) after \(elapsed)")
+        }
+    }
+
     static func run(_ model: Controller) {
         let list = [("tendedero","Tendedero","2.2.0","2.3.0"), ("xnviewmp","XnView MP","1.8.0","1.8.1"),
                     ("wget","wget","1.24.5","1.25.0"),("git","git","2.50.0","2.51.0")].map {
@@ -41,15 +55,14 @@ import SteinCore
                       let due = model.preferences.nextDeadline, abs(due.timeIntervalSince(now)-Policy.day) < 5
                 else { throw SteinError("Default close reminder or activation policy") }
                 let ask = Task { await model.ask(title:"Stein",message:"Test",detail:"",negative:"No",positive:"Yes") }
-                try await Task.sleep(for:.milliseconds(30))
+                try await waitForPrompts(1,in:model)
                 guard let last = model.prompts.last else { throw SteinError("Missing prompt") }
                 last.window.performClose(nil)
                 guard await ask.value == false, model.prompts.isEmpty else { throw SteinError("Prompt cancel") }
                 let quit = Task { await model.choices(for:Array(model.installed.prefix(2))) { declined in
                     declined.isEmpty ? Set(model.installed.prefix(2).map(\.id)) : []
                 } }
-                try await Task.sleep(for:.milliseconds(30))
-                guard model.prompts.count == 2 else { throw SteinError("Stacked prompts") }
+                try await waitForPrompts(2,in:model)
                 model.prompts.last?.window.performClose(nil)
                 guard await quit.value.count == 2, model.prompts.isEmpty else { throw SteinError("Withdraw prompts") }
                 model.hide()
@@ -77,18 +90,32 @@ import SteinCore
                     (demo[0],.failed(ExitOutcome.remaining(["abc_helper_1.app (PID 2433)"],timedOut:true,mainExited:true).message)),
                     (privileged,.manual), (demo[1],.verified), (demo[2],.verified), (list[2],.verified)
                 ], parents:[demo[2].id:[demo[1].item.name]])
-                for screen in [Screen.home,.picker,.selection,.reminder,.current,.progress] {
+                let pages: [(Screen, String, PermissionStatus)] = [
+                    (.home,"home-setup",.init(management:.denied,login:.approval)),
+                    (.home,"home-partial",.init(management:.allowed,login:.approval)),
+                    (.home,"home-error",.init(management:.unavailable,login:.unavailable("SM 17"))),
+                    (.selection,"selection-locked",.init(management:.denied,login:.approval))
+                ] + [Screen.home,.picker,.paused,.selection,.reminder,.current,.progress].map {
+                    ($0,String(describing:$0),PermissionStatus(management:.allowed))
+                }
+                for (screen,name,status) in pages {
                     model.screen = screen
+                    model.permissions.preview(status)
                     let view = NSHostingView(rootView: SteinView(model:model))
                     let window = SteinWindow.make(size: screen.size)
                     window.contentView = view
                     window.orderFrontRegardless()
                     try await Task.sleep(for:.milliseconds(240))
                     window.displayIfNeeded()
+                    if screen == .home || screen == .paused {
+                        guard view.bounds.height <= screen.size.height + 1 else {
+                            throw SteinError("Unexpected height for \(name): \(view.bounds.height)")
+                        }
+                    }
                     guard let rep = view.bitmapImageRepForCachingDisplay(in:view.bounds) else { throw SteinError("Preview capture unavailable") }
                     view.cacheDisplay(in:view.bounds,to:rep)
                     guard let data = rep.representation(using:.png,properties:[:]) else { throw SteinError("PNG encoding") }
-                    try data.write(to:directory.appendingPathComponent("\(screen).png"))
+                    try data.write(to:directory.appendingPathComponent("\(name).png"))
                     window.orderOut(nil)
                     window.contentView = nil
                 }

@@ -3,6 +3,13 @@ import SteinCore
 
 struct SteinView: View {
     @ObservedObject var model: Controller
+    @ObservedObject private var permissions: PermissionMonitor
+
+    init(model: Controller) {
+        self.model = model
+        self.permissions = model.permissions
+    }
+
     @State private var now = Date()
     private var screen: Screen { model.screen }
     private var picking: Bool { screen == .picker }
@@ -12,6 +19,7 @@ struct SteinView: View {
         case .loading: return tr("讀取安裝清單","Reading inventory")
         case .checking: return tr("正在檢查更新","Checking for updates")
         case .picker: return tr("監控項目選擇","Items to monitor")
+        case .paused: return tr("已暫停監控","Monitoring paused")
         case .selection: return tr("可用更新","Available updates")
         case .reminder: return tr("提醒時間","Remind me")
         case .progress: return tr("更新進度","Update progress")
@@ -44,17 +52,6 @@ struct SteinView: View {
             Banner(title:title,subtitle:subtitle,compact:![Screen.selection,.progress,.picker].contains(screen))
             Surface { content }
                 .padding(.horizontal,13).padding(.top,12)
-            if [.picker,.home].contains(screen), let notice = model.loginNotice {
-                Group {
-                    if notice == .incomplete {
-                        Label(notice.text,systemImage:"exclamationmark.triangle")
-                    } else {
-                        Button(action:model.resolveLoginNotice) {
-                            Label(notice.text,systemImage:notice == .approval ? "gearshape" : "arrow.clockwise")
-                        }.buttonStyle(.plain)
-                    }
-                }.lineLimit(2).foregroundStyle(Color.cream).padding(.horizontal,12).padding(.top,6)
-            }
             HStack(spacing:12) { buttons }.padding(.horizontal,18).frame(height:73)
         }
         .background(LinearGradient(colors:[.pine,.shade],startPoint:.topLeading,endPoint:.bottomTrailing))
@@ -71,10 +68,17 @@ struct SteinView: View {
     @ViewBuilder private var content: some View {
         switch screen {
         case .home:
-            let count = model.preferences.monitored?.count ?? 0
-            Label(count == 0 ? tr("尚未選擇監控項目","No items selected for monitoring") :
-                tr("正在監控 \(count) 個項目","Monitoring \(count) items"),systemImage:"shippingbox")
-                .font(.title3.weight(.medium)).padding(12)
+            PermissionPanel(status:permissions.status, count:model.preferences.monitored?.count ?? 0,
+                openManagement:permissions.openManagement, openLogin:permissions.openLogin)
+        case .paused:
+            VStack(spacing:10) {
+                Label(tr("未選取任何 Homebrew 項目","No Homebrew items selected"),systemImage:"pause.circle.fill")
+                    .font(.title3.bold()).foregroundStyle(Color.pine)
+                Text(tr("Stein 會在背景待命，直到你重新選取監控項目。\n這段期間不會檢查更新或詢問新安裝的項目。",
+                        "Stein will stay idle in the background. Update checks and prompts for new installations will resume when you select items to monitor."))
+                    .font(.system(size:14)).multilineTextAlignment(.center).lineSpacing(3)
+                    .lineLimit(4)
+            }.padding(.horizontal,22)
         case .loading,.checking:
             ProgressView().controlSize(.regular).tint(.pine)
         case .current:
@@ -103,7 +107,7 @@ struct SteinView: View {
         case .home:
             secondary(tr("選擇程式要監控的項目","Select Items to Monitor"),model.picker)
             Spacer()
-            primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled)
+            primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled || !permissions.canProceed)
         case .picker,.selection:
             secondary(tr("全選","Select All")) {
                 model.checked = picking ? Set(model.installed.map(\.id)) : model.selectable
@@ -115,13 +119,13 @@ struct SteinView: View {
                 secondary(tr("取消","Cancel"),model.postpone).keyboardShortcut(.cancelAction)
                 Button { model.startUpgrade() } label: {
                     HStack(spacing:7) { Text(tr("更新","Update")); Image(systemName:"chevron.up.2").fontWeight(.heavy) }
-                }.buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction).disabled(model.checked.isEmpty)
+                }.buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction).disabled(model.checked.isDisjoint(with:model.selectable) || !permissions.canProceed)
             }
         case .progress:
             if !model.updating && model.batch.needsAttention {
                 if !model.batch.failures.isEmpty {
                     Button(tr("重試失敗項目","Retry Failed Items")) { model.startUpgrade(retry:true) }
-                        .buttonStyle(SteinButtonStyle(primary:true))
+                        .buttonStyle(SteinButtonStyle(primary:true)).disabled(!permissions.canProceed)
                 }
                 secondary(tr("稍後處理","Handle Later"),model.handleLater)
             }
@@ -130,7 +134,7 @@ struct SteinView: View {
         case .reminder:
             Spacer()
             primary(tr("確定","OK")) { model.finishReminder(model.reminder) }
-        case .current,.error:
+        case .current,.error,.paused:
             Spacer()
             primary(tr("確定","OK"),model.closeMessage)
         default: Spacer()
@@ -171,6 +175,7 @@ struct SteinView: View {
                 }
             }
             if !model.warning.isEmpty { alert(model.warning) }
+            if !picking { accessNotice }
         }.padding(.vertical,5)
     }
     private func column(_ text: String) -> some View {
@@ -229,6 +234,29 @@ struct SteinView: View {
             .padding(10).background(Color.bronze.opacity(0.09),in:RoundedRectangle(cornerRadius:7))
             .padding(.horizontal,15).padding(.bottom,8)
     }
+    @ViewBuilder private var accessNotice: some View {
+        let status = permissions.status
+        if !status.ready && status.management != .checking {
+            HStack(spacing:10) {
+                Label(tr("更新前請確認權限","Check permissions before updating"),systemImage:"lock.fill")
+                Spacer()
+                if status.management != .allowed {
+                    Button(tr("App 管理","App Management"),action:permissions.openManagement)
+                }
+                if let notice = status.login, notice != .incomplete {
+                    Button(notice == .approval ? tr("背景執行","Background") : tr("重試登錄","Retry Registration"),
+                           action:permissions.openLogin)
+                }
+            }.font(.system(size:13,weight:.semibold)).foregroundStyle(Color.bronze)
+                .buttonStyle(.bordered).environment(\.colorScheme,.light)
+                .padding(.horizontal,12).padding(.vertical,7)
+                .background(Color.gold.opacity(0.18),in:RoundedRectangle(cornerRadius:7))
+                .padding(.horizontal,14).padding(.vertical,4)
+            if status.login == .incomplete || status.management == .unavailable {
+                alert(status.login == .incomplete ? LoginAgent.Notice.incomplete.text : PermissionPanel.unavailable)
+            }
+        }
+    }
     private var progressList: some View {
         VStack(spacing:0) {
             HStack {
@@ -271,6 +299,7 @@ struct SteinView: View {
                     }
                 }
             }
+            if !model.updating && !model.batch.failures.isEmpty { accessNotice }
             if let key = model.pendingAuthorization, let update = model.batch.updates[key] {
                 HStack(spacing:12) {
                     VStack(alignment:.leading,spacing:3) {

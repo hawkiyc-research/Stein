@@ -22,6 +22,14 @@ fi
 mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
 cp Packaging/SteinAskPass-Info.plist "$helper/Contents/Info.plist"
 cp Packaging/Info.plist "$contents/"
+for language in en zh-Hant zh-Hans; do
+    folder="$contents/Resources/$language.lproj"
+    mkdir -p "$folder"
+    sourceLanguage="$language"
+    if [[ "$language" == zh-Hans ]]; then sourceLanguage=zh-Hant; fi
+    cp "Packaging/$sourceLanguage.lproj/InfoPlist.strings" "$folder/"
+    /usr/bin/plutil -lint "$folder/InfoPlist.strings"
+done
 cp Packaging/app.stein.Stein.login.plist "$contents/Library/LaunchAgents/"
 cp Design/Stein-D.png "$contents/Resources/Mug.png"
 cp Design/SteinAskPass-D.png "$helper/Contents/Resources/Mug.png"

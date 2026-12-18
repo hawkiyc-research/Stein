@@ -6,6 +6,10 @@ Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [
 
 以下兩張圖為 1448 × 1086 的靜態設計稿，使用內建 imagegen 工具製作。圖中的程式、版本、勾選狀態和更新結果都是範例。功能與提醒規則以[需求與驗收規格](Stein-requirements.md)為準。
 
+### 主畫面與待命
+
+主畫面上方顯示監控數量，下面分兩列顯示「App 管理權限」與「背景執行」。每列保留說明、狀態文字和燈號，允許後改為綠燈並隱藏該列的設定按鈕。兩項都允許且監控清單非空時才能按「檢查更新」。確認空清單會先顯示「已暫停監控」及右下角的「確定」。關閉說明後 Stein 留在背景待命。
+
 ### 可用更新
 
 ![可用更新。Tendedero 與 XnView MP 已勾選，wget 與 git 未勾選。](Stein-update-selection.png)
@@ -32,6 +36,10 @@ Stein 以德式啤酒杯為名。橫幅沿用第一版的構圖，左側放置 [
 Stein takes its name from the German beer mug. The original composition places [icon D with its twin upward chevrons](Stein-D.png), the title and the status on the left. Wooded hills at dusk leave open space in the center. A small brewery with a hop sign and warm windows sits to the right. The original copper wort kettles are visible through the two arched windows. The illustration stays above the gold divider so the content remains easy to read.
 
 These two static 1448 × 1086 concept images were created with the built-in imagegen tool. The package names, versions, selections and results are illustrative. See the [requirements and acceptance criteria](Stein-requirements.md) for behavior and reminder rules.
+
+### Home and idle mode
+
+The home window shows the monitoring count above separate App Management and Background Activity rows. Each row retains its description, status text and indicator. Approval turns the indicator green and hides that row’s settings button. Check for Updates requires at least one selected item and both permissions. Saving an empty list shows Monitoring Paused with OK at bottom right. Dismissing the message leaves Stein idle in the background.
 
 ### Available updates
 

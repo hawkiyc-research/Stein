@@ -8,21 +8,26 @@ Stein 是 macOS 的 Homebrew 更新工具。它會在背景檢查你選擇監控
 
 1. 需要 macOS 14 以上與已安裝的 [Homebrew](https://brew.sh/)。Stein 優先使用 `/opt/homebrew`，其次為 `/usr/local`。每次只管理一個安裝位置。
 2. 把 `Stein.app` 放到「應用程式」後開啟。Stein 會透過 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 檢查登入服務。若找不到登錄紀錄，手動開啟時會嘗試註冊，再向 macOS 確認結果。
-3. 在「監控項目選擇」勾選想追蹤的項目，按「確定」。清單會保存在本機。第一次未確認就關閉時，下次開啟會再問。按「全不選」再確認可持續暫停檢查，期間也不詢問新安裝項目。
-4. 再次開啟 Stein 可重新選擇監控清單或手動檢查。手動檢查包含已延後提醒的項目。介面跟隨系統，中文使用繁體中文，其他語言使用英文。背景執行時不占用 Dock 或選單列。
+3. 第一次開啟會顯示「監控項目選擇」。勾選項目後按「確定」，Stein 會將清單儲存在本機，回到主畫面供你確認權限。日後修改清單也會回到主畫面。第一次未確認就關閉，下次開啟會再問。
+4. 若按「全不選」再確認，請閱讀「已暫停監控」說明。按「確定」或關閉視窗後，Stein 會在背景待命。直到再次勾選並儲存項目之前，Stein 會暫停更新檢查和新安裝項目詢問。
+5. 再次開啟 Stein 可修改清單或手動檢查，手動檢查也包含已延後提醒的項目。系統語言為中文時使用繁體中文，其他語言使用英文。背景待命時不顯示 Dock 或選單列圖示。
 
 ### 桌面與視窗
 
 Stein 在同一次前景操作中會沿用主視窗。切換桌面後，點選 Dock 中的 Stein 可回到原視窗。退回背景後，下次開啟會建立新的視窗。桌面切換也受 macOS 的「指揮中心」和 Dock 指定桌面設定影響。
 
-如果 macOS 變更權限後要求重新啟動 Stein，選擇稍後重啟時，請等整批更新結束，在 Stein 按 ⌘Q，再重新開啟。只關閉主視窗會讓 Stein 留在背景，原本的程序仍在執行。
+關閉主視窗會讓 Stein 留在背景。若 macOS 在變更權限後要求重新啟動，請依系統提示操作。
 
-### 確認背景執行
+### 確認 App 管理權限與背景執行
 
-- 只有 macOS 回報需要核准時，Stein 才會提示你前往「系統設定 → 一般 → 登入項目」。按下提示可開啟該頁。切回 Stein 主視窗或監控選擇視窗時，提示會依系統狀態更新。手動停用的項目需由你重新允許。
-- 如果無法確認註冊，按提示重試。若登入服務檔案不完整，請重新安裝完整的 `Stein.app`。
+主畫面會分別顯示「App 管理權限」和「背景執行」。有監控項目且兩項均顯示綠燈時，才能按「檢查更新」。已允許的項目會保留說明並隱藏設定按鈕。
+
+- **App 管理權限**讓 Stein 透過 Homebrew 更新你選取的 App。首次選好項目且尚未決定權限時，Stein 會向 macOS 請求授權。若沒有看到提示，按「開啟設定」，前往「隱私權與安全性 → App 管理」。若清單中沒有 Stein，請按「＋」加入「應用程式」裡的 Stein，再開啟開關。
+- **背景執行**讓 Stein 在登入後定期檢查更新。若需要核准，按「開啟設定」前往「一般 → 登入項目」。手動停用後需由你重新允許。若無法確認註冊，可按「重試登錄」。若登入服務檔案不完整，請重新安裝完整的 `Stein.app`。
 - 登入服務負責在登入時啟動 Stein，完成後就會結束。持續檢查更新的是 Stein 主程式。關閉主視窗後可在「活動監視器」搜尋 `Stein`，確認程式仍在執行。按 ⌘Q 會結束本次執行。
 - 「登入項目」頁面分成[登入時打開的項目與 App 背景活動](https://support.apple.com/zh-tw/guide/mac-help/mtusr003/mac)。Stein 透過背景服務 `SteinLogin` 啟動。請查看背景活動區的開關，無需再按「＋」加入主程式，否則登入時可能會打開主視窗。
+
+Stein 的視窗開著時，兩項狀態約每秒更新一次。切換到「系統設定」也能看到燈號變化。退回背景、隱藏或最小化視窗及睡眠時都停止輪詢。背景更新排程照常運作。按「檢查更新」「更新」或「重試失敗項目」時會再查一次。若權限不足或無法確認，按鈕會停用。恢復授權後請再按一次。
 
 ### 更新與提醒
 
@@ -67,6 +72,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 ### 使用限制與資料
 
+- App 管理狀態透過 macOS 的非公開 TCC 介面查詢。短暫的子程序只查詢自身狀態，不讀取 TCC 資料庫，不需要「完整取用磁碟」。若系統更新導致查詢失效，Stein 會顯示「無法確認」並停用上述操作。
 - 監控清單和提醒儲存在 `~/Library/Application Support/Stein/monitoring.json`。查詢會連線到 Homebrew、已設定的 Tap 和必要的上游來源。沒有固定版本的 Cask 可能需要下載檔案比對，未提供可比較的版本時無法只靠該項判定「下一版本」。
 - 進程辨識使用可讀取的執行檔路徑、App 識別碼和 Homebrew 安裝收據。由其他直譯器啟動的工作、外部程式動態載入的函式庫及部分受限制的服務可能無法辨識。更新期間請避免在其他地方同時操作 Homebrew。
 - 預覽依照 Homebrew 的輸出格式解析，無法確認範圍時會停止該項。需要互動式終端機或額外權限的安裝可能失敗。Stein 不會解除版本鎖定。安裝腳本仍由各套件的發佈者提供。
@@ -97,6 +103,8 @@ STEIN_LOCAL_CHECK=1 swift test
 
 可加上 `STEIN_TEST_SESSION_ROUNDS=40` 重複驗證同一個測試 App 的雙實例退出和單次重開。預設執行 1 輪，最多 40 輪。`swift test --filter QuitCheckTests` 則可模擬退出期間讀取到不完整的程序資訊，無需開啟任何 App。
 
+`swift test --filter PermissionMonitorTests` 可驗證授權狀態與延遲回覆。已登入 Mac 時，執行 `STEIN_TEST_APP_SESSIONS=1 swift test --filter PermissionWindowTests` 可測試監控清單、背景待命與權限變更。這兩組測試使用模擬授權，不變更系統設定。
+
 若要實測 90 秒關閉期限，可執行 `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests`。測試會讓一個輔助程式拒絕退出，確認主程式關閉後，Stein 仍等到期限才回報逾時。一般測試使用較短的模擬期限。
 
 請參閱[產品需求與驗收規格](Design/Stein-requirements.md)及[介面設計](Design/Stein-interface.md)。
@@ -111,21 +119,26 @@ Stein checks selected Homebrew apps, command-line tools and libraries for update
 
 1. Use macOS 14 or later with [Homebrew](https://brew.sh/). Stein checks `/opt/homebrew` first and then `/usr/local`. It manages one prefix at a time.
 2. Place `Stein.app` in Applications and open it. Stein checks its login agent through [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice). When the registration is missing, a manual launch attempts registration and checks the result with macOS.
-3. In Items to Monitor, select packages and click OK to save the selection locally. Closing before the first confirmation leaves setup pending. Confirming Deselect All pauses checks and new installation prompts until you change the selection.
-4. Reopen Stein to edit the list or check manually, including snoozed items. Chinese system languages use Traditional Chinese. All others use English. Stein stays out of the Dock and menu bar in the background.
+3. The first launch opens Items to Monitor. Select items and click OK. Stein saves the list locally and returns home for permission checks. Editing a saved list follows the same flow. Closing before the first confirmation leaves setup pending.
+4. To pause monitoring, click Deselect All and confirm. Read the Monitoring Paused message, then click OK or close the window. Stein stays idle in the background without checking for updates or asking about new installations until you save a nonempty list.
+5. Reopen Stein to edit the list or check manually, including snoozed items. Chinese system languages use Traditional Chinese. All others use English. Stein stays out of the Dock and menu bar in the background.
 
 ### Desktops and windows
 
 Stein reuses its main window throughout a foreground session. After switching desktops, click Stein in the Dock to return to that window. After Stein returns to the background, opening it again creates a new window. Mission Control settings and desktop assignments in the Dock can also affect how macOS switches desktops.
 
-If macOS requests a restart after a permission change and you choose to do it later, wait for the batch to finish, press ⌘Q in Stein and open it again. Closing the main window leaves the same process running in the background.
+Closing the home window leaves Stein running in the background. If macOS asks you to restart Stein after changing permissions, follow the system prompt.
 
-### Checking background operation
+### Checking App Management and background activity
 
-- Stein offers a link to System Settings → General → Login Items only when macOS reports that approval is required. The notice refreshes when you return to the home window or monitoring picker. Only you can re-enable an item you disabled in System Settings.
-- If Stein cannot confirm registration, click the notice to retry. If login files are missing or invalid, reinstall the complete `Stein.app` bundle.
+The home window shows App Management and Background Activity separately. Check for Updates requires at least one monitored item and two green indicators. Each approved row keeps its description and hides its settings button.
+
+- **App Management** lets Stein update selected apps through Homebrew. When you first select items and no decision is on file, Stein requests permission from macOS. If no prompt appears, click Open Settings and go to Privacy & Security → App Management. If Stein is missing, use the plus button to add Stein from Applications and enable it.
+- **Background Activity** lets Stein check periodically after login. Click Open Settings to go to General → Login Items if approval is required. Only you can re-enable an item you disabled. Use Retry Registration if registration is unconfirmed. If login files are missing or invalid, reinstall the complete `Stein.app` bundle.
 - The login agent starts Stein at login and then exits. The main app handles ongoing checks. After closing the home window, look for `Stein` in Activity Monitor to confirm it is still running. Pressing ⌘Q ends the current session.
 - System Settings separates [Open at Login and App Background Activity](https://support.apple.com/guide/mac-help/mtusr003/mac). Stein starts through its background agent, `SteinLogin`. Check the background activity section. Adding the main app with the plus button is unnecessary and may open its home window at login.
+
+While Stein’s window is open, both indicators refresh about once a second, even while you work in System Settings. Polling stops when Stein returns to the background, is hidden or minimized, or the Mac sleeps. Scheduled background checks continue independently. Check for Updates, Update and Retry Failed Items each recheck access before starting. If either permission is missing or unconfirmed, the actions stay disabled. Click again after restoring access.
 
 ### Updates and reminders
 
@@ -170,6 +183,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 
 ### Data and limitations
 
+- Stein checks App Management through a private macOS TCC interface. A short-lived child process checks its own status without reading the TCC database or requiring Full Disk Access. If an OS change breaks that interface, Stein reports the status as unavailable and disables those actions.
 - Monitoring and reminder state lives in `~/Library/Application Support/Stein/monitoring.json`. Checks can contact Homebrew, configured taps and upstream sources. Unversioned casks may require downloads to compare content. Without a comparable version, an item cannot trigger the next-version reminder on its own.
 - Process detection relies on readable executable paths, app identifiers and Homebrew receipts. Interpreter-hosted jobs, dynamically loaded libraries in external software and some restricted services may escape detection. Avoid concurrent Homebrew changes during updates.
 - Preview parsing depends on Homebrew output. Unclear plans stop the affected operation. Installers requiring an interactive terminal or additional privileges can fail. Stein preserves pins. Package publishers control installer scripts.
@@ -199,6 +213,8 @@ On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests`
 Run `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests` to check the helper metadata through the installed `brew ruby` launcher. The test disables sudo and does not prompt for a password or upgrade packages.
 
 Set `STEIN_TEST_SESSION_ROUNDS=40` to repeat the two-instance quit and single relaunch cycle for the same fixture. The default is one cycle and the limit is 40. Run `swift test --filter QuitCheckTests` to simulate incomplete process information during shutdown without launching an app.
+
+Run `swift test --filter PermissionMonitorTests` to test permission changes and delayed responses. In a logged-in Mac session, run `STEIN_TEST_APP_SESSIONS=1 swift test --filter PermissionWindowTests` to check selection, idle behavior and revocations. Both suites use simulated permissions and leave System Settings unchanged.
 
 Run `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests` to exercise the full 90-second deadline. A fixture helper refuses to exit after its main app closes. The test confirms that Stein waits for the shared deadline before reporting the timeout. Routine tests use a shorter deadline.
 
