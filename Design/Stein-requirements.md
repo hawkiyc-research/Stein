@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-18 · 0.3.3**
+**2026-12-18 · 0.3.4**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -168,6 +168,7 @@
 | 前景檢查無更新，在結果視窗按「確定」 | 退回背景、隱藏 Dock 圖示。相同結果在背景檢查時不彈窗 |
 | 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
 | 需要 sudo 的更新 | 完整封裝可勾選。實際升級需要授權時，由 sudo 開啟獨立視窗。無工具時顯示手動指令 |
+| Homebrew 啟動時篩選環境變數 | 實際升級用的授權工具路徑、單次工作階段識別碼、Stein 程序編號及項目名稱均須保留。背景檢查與預覽不傳遞這些欄位。 |
 | 取消授權 | 24 小時後提醒該項。重新讀取安裝紀錄，已變動的相依套件重新驗證，不承諾回滾 |
 | 同時執行兩個相同 App 的實例 | 確認一次，正常結束兩個實例後更新。整批結束後只重開一次 |
 | 主程式已關閉但 abc_helper_1.app 拒絕退出 | 標示主程式已退出並列出仍在執行的名稱及 PID。保護受影響的共用套件 |
@@ -374,6 +375,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Click OK after a foreground check finds no updates | Return to the background and hide the Dock icon. The same result during a background check opens no window |
 | Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
 | Upgrade requiring sudo | Keep selectable in a verified bundle. Let sudo open the helper if needed during the upgrade. Offer manual instructions without a usable helper |
+| Homebrew filters the environment | The helper path, one-time session ID, Stein process ID and item name must reach the helper for approved upgrades. Omit these fields from background checks and previews. |
 | Cancel authorization | Defer the item for 24 hours. Read receipts and verify changed dependencies again. Do not promise rollback |
 | Two independent instances of one installation | Approve once, close both normally, upgrade and reopen once after the batch |
 | The main app exits but abc_helper_1.app refuses | State that the main app exited, list remaining names and PIDs, and protect shared dependencies |

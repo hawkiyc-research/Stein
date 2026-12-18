@@ -85,6 +85,8 @@ STEIN_LOCAL_CHECK=1 swift test
 
 在已登入的 Mac 上，`STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` 會建立臨時測試 App，實際驗證多實例、內嵌與同目錄的輔助程式、拒絕退出、途中新增實例和單次重開。若已安裝 Docker Desktop，可用 `STEIN_TEST_LOCAL_DOCKER=1 swift test` 核對簽章、停止工具與執行中實例的分組，不會啟停 Docker。
 
+只要核對授權工具的參數，可執行 `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests`。測試透過本機 `brew ruby` 檢查環境變數，停用 sudo，不會開啟密碼視窗或升級套件。
+
 可加上 `STEIN_TEST_SESSION_ROUNDS=40` 重複驗證同一個測試 App 的雙實例退出和單次重開。預設執行 1 輪，最多 40 輪。`swift test --filter QuitCheckTests` 則可模擬退出期間讀取到不完整的程序資訊，無需開啟任何 App。
 
 若要實測 90 秒關閉期限，可執行 `STEIN_TEST_APP_SESSIONS=1 STEIN_TEST_QUIT_DEADLINE=1 swift test --filter SessionTests`。測試會讓一個輔助程式拒絕退出，確認主程式關閉後，Stein 仍等到期限才回報逾時。一般測試使用較短的模擬期限。
@@ -177,6 +179,8 @@ STEIN_LOCAL_CHECK=1 swift test
 ```
 
 On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests` builds a temporary app and tests multiple instances, embedded and adjacent helpers, refusal, new launches during shutdown and a single relaunch. If Docker Desktop is installed, `STEIN_TEST_LOCAL_DOCKER=1 swift test` verifies its signature, stop tool and active instance grouping without starting or stopping Docker.
+
+Run `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests` to check the helper metadata through the installed `brew ruby` launcher. The test disables sudo and does not prompt for a password or upgrade packages.
 
 Set `STEIN_TEST_SESSION_ROUNDS=40` to repeat the two-instance quit and single relaunch cycle for the same fixture. The default is one cycle and the limit is 40. Run `swift test --filter QuitCheckTests` to simulate incomplete process information during shutdown without launching an app.
 

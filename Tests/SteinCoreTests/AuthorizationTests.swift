@@ -7,7 +7,9 @@ final class AuthorizationTests: XCTestCase {
     private let tool = "/Example/Stein.app/Contents/MacOS/SteinAskPass"
 
     func testOnlyInteractiveUpgradesReceiveTheValidatedHelper() throws {
-        let inherited = ["SUDO_ASKPASS":"/unrelated",AskPass.package:"other",AskPass.session:"stale"]
+        let inherited = ["SUDO_ASKPASS":"/unrelated",AskPass.package:"other",AskPass.session:"stale",
+                         AskPass.parent:"1","STEIN_ASKPASS_SESSION":"old","STEIN_ASKPASS_PARENT":"1",
+                         "STEIN_ASKPASS_ITEM":"old"]
         for readOnly in [["update"],["outdated","--json=v2"],["upgrade","--dry-run","--cask","fuse-t"],
                          ["info","fuse-t"],["upgrade","--cask","--debug"],["upgrade","--cask","bad\nname"]] {
             var env = inherited
@@ -26,6 +28,51 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertEqual(env[AskPass.package],"fuse-t")
         XCTAssertEqual(env[AskPass.parent],String(getpid()))
         XCTAssertEqual(env.count,4)
+        XCTAssertNoThrow(try job.finish())
+    }
+
+    func testAskPassMetadataSurvivesBrewEnvironmentFiltering() throws {
+        var env = [String:String]()
+        let job = try XCTUnwrap(UpgradeAuthorization.configure(&env,args:args,validatedTool:tool))
+        // Mirror the two relevant entries in bin/brew's environment allowlist.
+        let forwarded = env.filter { $0.key == "SUDO_ASKPASS" || $0.key.hasPrefix("HOMEBREW_") }
+        XCTAssertEqual(forwarded["SUDO_ASKPASS"],tool)
+        XCTAssertEqual(forwarded[AskPass.parent],String(getpid()))
+        XCTAssertEqual(forwarded[AskPass.package],"fuse-t")
+        let session = try XCTUnwrap(forwarded[AskPass.session])
+        let channel = try XCTUnwrap(AuthorizationSignal.attach(session))
+        channel.stop(.cancelled)
+        XCTAssertThrowsError(try job.finish()) { XCTAssertTrue($0 is AuthorizationCancelled) }
+    }
+
+    func testLocalBrewForwardsAskPassMetadata() throws {
+        guard ProcessInfo.processInfo.environment["STEIN_LOCAL_CHECK"] == "1" else {
+            throw XCTSkip("Set STEIN_LOCAL_CHECK=1 to check the installed brew launcher")
+        }
+        let prefix = try Inventory.locate().prefix
+        var env = ["HOME":NSHomeDirectory(), "USER":NSUserName(), "PATH":"/usr/bin:/bin:/usr/sbin:/sbin",
+                   "HOMEBREW_NO_AUTO_UPDATE":"1", "HOMEBREW_NO_ANALYTICS":"1", "HOMEBREW_DEVELOPER":"1"]
+        let job = try XCTUnwrap(UpgradeAuthorization.configure(&env,args:args,validatedTool:"/usr/bin/false"))
+        // Run only a read-only metadata check. No cask, privileged command or prompt is involved.
+        env["HOMEBREW_NO_SUDO"] = "1"
+        let keys = ["SUDO_ASKPASS",AskPass.session,AskPass.parent,AskPass.package]
+        let task = Process()
+        task.executableURL = prefix.appendingPathComponent("bin/brew")
+        task.currentDirectoryURL = prefix
+        task.environment = env
+        task.arguments = ["ruby","-e","require 'json'; print JSON.generate(%w[\(keys.joined(separator:" "))].map { |k| ENV[k] })"]
+        task.standardInput = FileHandle.nullDevice
+        let output = Pipe()
+        task.standardOutput = output
+        try task.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        task.waitUntilExit()
+        XCTAssertEqual(task.terminationStatus,0)
+        let values = try JSONDecoder().decode([String?].self,from:data)
+        XCTAssertEqual(values.count,keys.count)
+        for (key,value) in zip(keys,values) {
+            XCTAssertTrue(value != nil && value == env[key], "brew did not preserve \(key)")
+        }
         XCTAssertNoThrow(try job.finish())
     }
 

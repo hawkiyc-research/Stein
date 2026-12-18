@@ -44,11 +44,15 @@ public final class AuthorizationSignal {
 }
 
 public enum AskPass {
-    public static let session = "STEIN_ASKPASS_SESSION"
-    public static let parent = "STEIN_ASKPASS_PARENT"
-    public static let package = "STEIN_ASKPASS_ITEM"
+    // bin/brew rebuilds the environment, forwarding SUDO_ASKPASS and HOMEBREW_*.
+    // Only non-password metadata for this invocation belongs here.
+    public static let session = "HOMEBREW_STEIN_ASKPASS_SESSION"
+    public static let parent = "HOMEBREW_STEIN_ASKPASS_PARENT"
+    public static let package = "HOMEBREW_STEIN_ASKPASS_ITEM"
     public static let identifier = "app.stein.Stein.askpass"
-    public static let keys = [session,parent,package,"SUDO_ASKPASS"]
+    // Strip stale variables from both generations before starting any brew command.
+    public static let keys = [session,parent,package,"SUDO_ASKPASS",
+                              "STEIN_ASKPASS_SESSION","STEIN_ASKPASS_PARENT","STEIN_ASKPASS_ITEM"]
 
     public static func path(of pid: pid_t) -> String? {
         var buffer = [CChar](repeating:0,count:4096)
