@@ -1,4 +1,4 @@
-# BrewBell 圖示設計紀錄
+# Stein 圖示設計紀錄
 
 ## 繁體中文
 
@@ -10,13 +10,17 @@
 | [BrewBell-concepts-02.png](BrewBell-concepts-02.png) | A 與 D 的第二輪比較圖，右側為確認的造型參考 |
 | [BrewBell-concepts-01.png](BrewBell-concepts-01.png) | 第一輪 A、B、C、D 四種方向 |
 
-![選定的 BrewBell 像素啤酒杯](BrewBell-D.png)
+![選定的 Stein 像素啤酒杯](BrewBell-D.png)
+
+Stein 取德式啤酒杯之意。原始圖檔保留 BrewBell 檔名以維持既有連結。視窗如何延續圖示的配色和像素細節，見[介面設計與概念圖](Stein-interface.md)。
 
 使用內建 imagegen 產生概念圖及兩次修訂。第一輪比較寫實、扁平、黏土和像素風。第二輪將 A 的循環符號改成上箭頭，將 D 的星星換成像素雙上箭頭。第三輪取 D 的視覺設計，移除標籤與比較圖背景。英文段落保留實際使用的提示詞。這是設計素材，尚未經 Xcode 封裝或驗證各種 Dock 尺寸。
 
 ---
 
 ## English
+
+Stein takes its name from the German beer mug. The original artwork retains the BrewBell filenames to preserve existing links. See [interface design and mockups](Stein-interface.md) for the window palette and pixel details.
 
 **Round two, option D was selected.** A pixel-art amber beer mug sits on a dark green tile with two mint upward chevrons in the top right. Broad steps and high contrast are intended to keep the upgrade mark readable in the Dock. The standalone artwork was regenerated from the approved board and may differ slightly at the pixel level.
 

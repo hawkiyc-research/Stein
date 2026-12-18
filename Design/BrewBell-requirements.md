@@ -1,4 +1,4 @@
-# BrewBell · 產品需求與驗收草案
+# Stein · 產品需求與驗收草案
 
 **2026-12-18 · 核心操作流程已確認，待確認實作方案**
 
@@ -11,20 +11,21 @@
 | 主題 | 決策與理由 |
 | --- | --- |
 | 問題與使用者 | 用 Homebrew 管理 Mac 的使用者可能很少開啟某些 App，容易錯過更新。開發工具與函式庫則可能需要維持特定版本。 |
-| 核心價值 | 使用者決定長期監控哪些項目，再逐批選擇要升級的項目。BrewBell 在背景查詢，透過 Homebrew 處理已同意的升級，減少手動下載安裝檔的操作。 |
+| 核心價值 | 使用者決定長期監控哪些項目，再逐批選擇要升級的項目。Stein 在背景查詢，透過 Homebrew 處理已同意的升級，減少手動下載安裝檔的操作。 |
 | 第一版範圍 | 繁中與英文原生視窗、首次設定、新安裝詢問、手動與背景檢查、延後提醒、相依套件明細與授權、確認程式退出、更新進度、結果驗證與失敗重試。 |
 | 排除方案 | 全量自動升級會影響刻意保留的開發環境。跨套件管理器更新、手動覆蓋同名 App 與自行架設推播服務均超出第一版範圍。 |
-| 限制與風險 | 依賴本機 Homebrew、可用的套件來源與 macOS 背景執行權限。相依範圍可能改變，程式也可能無法安全結束。建議暫停受影響的更新並說明原因，保留其他可安全執行的項目。 |
+| 限制與風險 | 依賴本機 Homebrew、可用的套件來源與 macOS 背景執行權限。升級前檢查共用相依套件與執行中的程式。保護仍在使用的套件，延後會動到它們的升級。關閉逾時的目標列為失敗，其他獨立更新繼續。 |
 | 驗收重點 | 在監控清單確認零項會停查。在更新清單未勾選任何項目時，「更新」反灰。已監控的必要相依套件只列明細，未監控的須先同意。更新完成、前景查無更新與跳過全部三條流程均按第 3 節規則退回背景並隱藏 Dock 圖示。 |
 | 建議實作順序 | 先用唯讀查詢驗證清單與版本，再驗證介面、提醒與選擇保存，接著在隔離環境測試升級，最後驗證登入、喚醒與錯誤復原。第 5 節的每 6 小時檢查一次仍為建議值。 |
 
 ### 1. 使用情境與範圍
 
-使用者在 Mac 上透過 Homebrew 管理不常開啟的 App、命令列工具與函式庫。即使目標程式一直關閉，BrewBell 也會檢查使用者勾選監控的項目，在需要選擇時顯示視窗，使用者按下「更新」才透過 Homebrew 安裝。Tendedero 與 XnView MP 是兩個驗收案例。監控選擇頁從本機 Homebrew 動態取得完整安裝清單。只有監控中的項目可獨立觸發提醒。
+使用者在 Mac 上透過 Homebrew 管理不常開啟的 App、命令列工具與函式庫。即使目標程式一直關閉，Stein 也會檢查使用者勾選監控的項目，在需要選擇時顯示視窗，使用者按下「更新」才透過 Homebrew 安裝。Tendedero 與 XnView MP 是兩個驗收案例。監控選擇頁從本機 Homebrew 動態取得完整安裝清單。只有監控中的項目可獨立觸發提醒。
 
 - **第一版可選擇監控**所有已安裝的 Formula、Cask、相依套件、CLI 與既有第三方 Tap 的項目。顯示名稱及 Homebrew 可提供的目標版本。保留原有安裝來源、使用者設定及版本鎖定。
 - **第一版範圍外**包括非 Homebrew 安裝的軟體、跨套件管理器升級、無人同意就安裝套件、擅自解除鎖定、刪除 Homebrew 管理範圍外的同名 App、代管密碼及自行架設推播伺服器。
 - **圖示**採用[第二輪 D](BrewBell-concepts-02.png)的深綠底、像素啤酒杯與雙上箭頭。[獨立 PNG](BrewBell-D.png)與[設計紀錄](Icon-design.md)供後續製作使用。
+- **名稱與介面**採用 Stein。[Stein](https://www.dictionary.com/browse/stein) 在此取德式啤酒杯之意，與 D 版圖示呼應。所有視窗延續精緻的復古像素風格。沿用第一版山林與小酒廠橫幅，在拱窗內畫矮寬的銅製釀造鍋。標題插畫、狀態圖案與按鈕保留像素細節，繁中與英文內文使用清晰的系統字體，版本號以等寬數字對齊。狀態同時使用文字與圖示。參考[視覺設計與概念圖](Stein-interface.md)。
 
 ### 2. 監控項目與啟動方式
 
@@ -33,7 +34,7 @@
 | 入口 | 視窗與操作 | 確定後的行為 |
 | --- | --- | --- |
 | 安裝後第一次開啟 | 顯示 Dock 圖示，直接開「監控項目選擇」。從本機列出可監控的 Homebrew 項目。左下「全選」「全不選」，右下「確定」。即使選了零項也可按確定。 | 儲存清單後關閉視窗並隱藏 Dock 圖示。有勾選時才在背景檢查。把已顯示的完整清單記為已知，避免再次詢問既有項目。 |
-| 已設定後手動點選 Launchpad 或 App 圖示 | 顯示 Dock 圖示和主視窗。左下「選擇程式要監控的項目」，右下「檢查更新」。即使 BrewBell 已在背景執行也使用相同入口。 | 開啟主視窗本身不發動更新查詢。兩個按鈕各自進入下列流程。 |
+| 已設定後手動點選 Launchpad 或 App 圖示 | 顯示 Dock 圖示和主視窗。左下「選擇程式要監控的項目」，右下「檢查更新」。即使 Stein 已在背景執行也使用相同入口。 | 開啟主視窗本身不發動更新查詢。兩個按鈕各自進入下列流程。 |
 | 主視窗 → 選擇程式要監控的項目 | 開啟同一個「監控項目選擇」視窗，帶入已儲存的勾選，並更新本機安裝清單。 | 按「確定」後儲存新清單。有勾選時留在前景，比對本機安裝情形後檢查新清單。 |
 | 主視窗 → 檢查更新 | 有監控項目時，先處理新安裝項目，再顯示「正在檢查更新」。手動檢查包含監控清單內已延後提醒的項目。 | 有更新就顯示本次可更新清單。成功查完且沒有更新，顯示「沒有需要更新的 App／套件」及右下角「確定」。 |
 | 已設定後登入、喚醒或排程到期 | 有監控項目時在背景檢查。正常登入和喚醒不重跑首次設定。 | 先在前景詢問新安裝項目是否加入監控。之後只在有符合提醒條件的更新時顯示更新清單。 |
@@ -53,7 +54,7 @@
 
 1. **建立已知清單。** 首次確認時，記住選擇頁列出的全部已安裝項目，包含沒有勾選的項目。後續從選擇頁按「確定」也視為已對該頁所列項目做出選擇。沒有按「確定」就不覆蓋既有選擇。
 2. **先比對，再查版本。** 監控已啟用時，每次背景或手動更新檢查前，先讀取本機安裝清單，找出新增的 Formula、Cask 及相依套件。按項目身分比對，即使移除一項又新增一項，總數未變也能辨認。既有項目只改版本時，不重問監控意願。
-3. **先詢問。** 若有新項目，BrewBell 顯示 Dock 圖示並要求切至前景，用實際名稱詢問，例如「是否要監控 XnView MP？」左下「不監控」，右下「監控」。即使尚無更新也必須先詢問。畫面不顯示終端機。
+3. **先詢問。** 若有新項目，Stein 顯示 Dock 圖示並要求切至前景，用實際名稱詢問，例如「是否要監控 XnView MP？」左下「不監控」，右下「監控」。即使尚無更新也必須先詢問。畫面不顯示終端機。
 4. **保存每項決定。** 按「監控」即加入長期清單並納入這一輪版本檢查。在「偵測到新安裝的項目」視窗，**按左上角紅色關閉鈕等同按「不監控」**。立即將目前顯示的項目記為已知但未監控，之後不再詢問同一項目。這個決定只適用於目前這一項，使用者仍可在「監控項目選擇」手動勾選。兩種選擇都不會直接安裝更新。
 5. **回到原本的流程。** 新項目處理完畢後才刷新來源並查詢監控項目的版本。由背景觸發時關閉詢問視窗、隱藏 Dock 圖示，繼續背景檢查。有符合提醒條件的更新才再顯示更新清單。由手動操作觸發時則留在前景顯示進度及結果。既有延後提醒的時間不會因詢問而重設。
 
@@ -63,27 +64,41 @@
 
 **清單分組建議。** 選擇頁可按 Cask、直接安裝的 Formula、相依套件分組，讓使用者在同一份清單中選擇。分組只影響顯示，不推定使用者已同意更新。
 
-**原生介面。** 所有檢查、更新、錯誤及重試都在原生 GUI 內完成，BrewBell 不開啟 Terminal、iTerm 或嵌入式終端機。需要授權時使用系統提供的安全介面，無法處理則顯示原因並暫停該項，不代收密碼。
+**原生介面。** 所有檢查、更新、錯誤及重試都在原生 GUI 內完成，Stein 不開啟 Terminal、iTerm 或嵌入式終端機。需要授權時使用系統提供的安全介面，無法處理則顯示原因並暫停該項，不代收密碼。
 
 ### 3. 更新與提醒視窗
 
 | 情境 | 可觀察的行為 |
 | --- | --- |
 | 語言 | 跟隨 macOS 主要語言。中文使用繁體中文，英文及其他語言使用英文。沒有語言選單。 |
-| 背景 | 在「系統設定」的背景活動清單可辨認 BrewBell。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
+| 背景 | 在「系統設定」的背景活動清單可辨認 Stein。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
 | 開機與喚醒 | 遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
 | 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列有勾選框、名稱、最新可用版本。左下「全選」「全不選」，右下「取消」「更新」。 |
 | 「更新」按鈕 | 沒有勾選任何項目時，「更新」立即反灰且不能送出。按「全不選」或手動取消最後一項勾選都適用。重新勾選至少一項才恢復可按。僅取消勾選不會關閉視窗或開啟提醒。 |
 | 取消 | 「取消」在零項勾選時仍可按。按「取消」或選擇視窗的紅色關閉鈕會關閉清單，再開提醒視窗。 |
 | 提醒 | 使用下拉選單與右下角「確定」。按確定儲存選擇。按紅色關閉鈕一律套用 24 小時，即使下拉選單曾改成別的選項。退回背景，隱藏 Dock 圖示。 |
 | 部分更新 | 本批未勾選且未連帶更新的監控項目自動延後 24 小時。 |
-| 已監控的必要相依套件 | 若更新 A 必須一併升級已監控的 B，在升級明細列出「更新 A 將一併升級 B」。即使本次未單獨勾選 B，也隨 A 升級，不再要求確認相依套件。 |
-| 未監控的必要相依套件 | 升級 A 必須連帶升級未監控的 B 時，先列出 A 與 B 的關係、B 的已裝版本及目標版本。取得明確同意後才一起升級。同意只限本次，B 維持未監控。拒絕或關閉視窗均不改動 B，略過 A 及其他需要該異動的項目，無關項目可繼續。 |
-| 相依決定順序 | 在要求關閉程式和執行升級前確認相依範圍。多個項目共用相同的 B 升級時合併說明。若版本或相依範圍改變，重新評估，原同意不涵蓋新增異動。略過的項目不列為成功。若全部略過，回到提醒流程，不執行升級。 |
-| 正在執行 | 使用者按「更新」後關閉選擇頁，顯示逐項進度。先完成相依決定，再查核仍要更新的前景、背景程式及相關服務。每個需處理的目標詢問「稍後提醒」或「關閉 App」。詢問視窗位於 BrewBell 其他視窗之上，後出現的在最上層。 |
-| 安全關閉 | 「稍後提醒」直接延後 24 小時，不再顯示時間選單。「關閉 App」請求正常退出。確認本次仍要更新的目標全數停止後才開始安裝，安裝前再檢查。若未儲存文件、使用者取消退出或程序重新啟動，就保持等待或延後，禁止強制終止。 |
-| 更新進度 | 顯示每個目標與必要相依項目的實際狀態。略過與成功分開列示。所有保留在本批的更新目標經驗證成功前，右下角「確定」維持反灰。成功後按確定回背景。 |
-| 更新失敗 | 保留成功結果，列出失敗原因。「確定」維持反灰。可按「重試失敗項目」或「稍後處理」。後者只將未完成項目延後 24 小時，避免反覆處理成功項目。 |
+| 已監控的必要相依套件 | 若更新 A 必須一併升級已監控的 B，在明細列出「更新 A 將一併升級 B」。即使未單獨勾選 B 也不再詢問相依授權。若升級 B 會影響仍在使用的程式，優先適用下方的共用相依保護規則。 |
+| 未監控的必要相依套件 | 升級 A 必須連帶升級未監控的 B 時，先列出 A 與 B 的關係、B 的已裝版本及目標版本。取得明確同意後才可一起升級。同意只限本次，B 維持未監控。拒絕或關閉授權視窗時保留 B，不關閉 A，將 A 及其他必須連帶升級 B 的本批目標列入「下一版本更新時提醒我」。無關項目繼續。 |
+| 相依決定順序 | 先找出可能受影響的已安裝項目，排除會干擾本次不準備關閉之程式的升級。剩餘項目共用同一個未監控相依升級時合併詢問。取得所需同意後才要求關閉程式。若版本或相依範圍改變，須重新評估，原同意不涵蓋新增異動。 |
+| 正在執行 | 使用者按「更新」後，關閉選擇頁並顯示逐項進度。對仍可更新且正在執行的目標提供「稍後提醒」與「關閉 App」。詢問視窗位於 Stein 其他視窗之上，後出現的在最上層。使用者選擇延後時，撤下尚未送出退出要求的相關詢問視窗，保留無關項目。 |
+| 安全關閉 | 「稍後提醒」直接延後 24 小時。「關閉 App」只請求正常退出。先確認仍要升級的目標確實停止，安裝前再次查核。禁止強制結束、代選存檔或捨棄變更。 |
+| 更新進度 | 逐項列出進度和結果，區分成功、失敗、延後及維持原版本。所有保留在本批的更新目標經驗證成功前，右下角「確定」維持反灰。成功後按確定回背景。 |
+| 更新失敗 | 保留成功結果，列出失敗原因。「確定」維持反灰。「重試失敗項目」只重查失敗目標及其必要相依與執行狀態。「稍後處理」將失敗項目延後 24 小時。兩者均保留其他項目的既有提醒。 |
+
+#### 保護仍在使用的共用相依套件
+
+假設 A 和 B 都使用 F，升級 B 需要變更 F。即使更新清單只勾選 B，仍須查核正在使用 F 的 A。F 已受監控、已獲本次授權或單獨被勾選時，同樣適用。
+
+1. **檢查影響範圍。** 比對本次每個目標實際需要變更的套件，以及執行中程式使用的直接與間接相依套件。檢查範圍包含未勾選、已延後及未受監控的程式。若只共用 F 而本次不會升級、重裝或改動 F，也沒有其他衝突，B 可以繼續。
+2. **保護 A 的工作。** 若 A、B 均可更新，使用者正在使用 A 而未勾選它，或勾選後選擇「稍後提醒」，A、B 均延後 24 小時，F 維持原版本。若 A 不在監控清單或無更新，仍要保護 F，但不替 A 新增提醒。此時即使已同意升級 B，也不執行任何會變更 F 的升級。不要求使用者為了更新 B 而關閉已跳過的 A。
+3. **重新檢查。** 每次決定、退出結果及實際安裝前，重新評估剩餘項目。若另一項升級會經由間接相依變更 F，亦須延後。保留不影響 A、B、F 的獨立更新。只有能確認安全的項目才交給 Homebrew，避免一批指令連帶改到受保護的套件。
+
+#### 關閉逾時與未儲存文件
+
+- 每個獲准關閉的程式各自計時。從發出正常退出要求起算，使用者尚未按「關閉 App」時不計時。建議上限為 **60 秒**，確切秒數待確認。
+- 等待期間提示使用者檢查儲存對話框。到期仍未確認退出時，停止等待並將該目標標為「失敗（關閉逾時）」。保留程式與對話框供使用者處理，禁止強制結束或自動回應，也不開始該目標的升級。
+- 若 A 逾時，仍須保護 F。需要變更 F 的 B 延後 24 小時，A 留在失敗清單。A 之後才退出也不會自動續跑已失敗的升級。選擇「重試失敗項目」時重新查核，不自動重跑 B 或已成功的項目。
 
 #### 各視窗何時退回背景並隱藏 Dock 圖示
 
@@ -91,7 +106,8 @@
 | --- | --- | --- |
 | 更新完成 | 「更新進度」視窗 | 本批全部更新驗證成功後，按同一視窗右下角的「確定」。不另開完成視窗。 |
 | 前景檢查沒有更新 | 「沒有需要更新的 App／套件」結果視窗 | 按右下角「確定」。背景檢查無更新時不顯示此視窗。 |
-| 跳過所有更新 | 「選擇更新」視窗 →「提醒時間」視窗 | 在「選擇更新」按「取消」或紅色關閉鈕後，維持前景並顯示提醒選單。在「提醒時間」按「確定」儲存選擇，或按紅色關閉鈕套用 24 小時後提醒，才退回背景。 |
+| 在選擇頁跳過所有更新 | 「選擇更新」視窗 →「提醒時間」視窗 | 在「選擇更新」按「取消」或紅色關閉鈕後，維持前景並顯示提醒選單。在「提醒時間」按「確定」儲存選擇，或按紅色關閉鈕套用 24 小時後提醒，才退回背景。 |
+| 按「更新」後所有項目都已有延後規則，且沒有失敗項目 | 「更新進度」視窗 | 儲存各項提醒後直接退回背景，不再詢問提醒時間。若有關閉逾時等失敗，保留失敗處理視窗。 |
 
 ### 4. 提醒規則
 
@@ -103,6 +119,8 @@
 | 下一版本更新時提醒我 | 記住目前整批監控項目及候選版本。任何一項有後續版本，或有其他已監控項目首次可更新，就重新列出目前所有已監控且可更新的項目。 |
 
 **提醒觸發與清單內容分開判斷。** 同一批候選版本重複查到時維持安靜。單純移除一個項目、清單重新排序、檢查失敗都不構成新版本。取消監控後不再為該項目彈出舊提醒。按「檢查更新」可查看全部已監控的更新。建議只在使用者確認操作時重設提醒，檢查本身不延後原有時間。
+
+**不同原因各自記錄。** 拒絕未監控的必要相依升級時，沿用「下一版本更新時提醒我」的觸發規則，記住當下已監控候選版本。原版本不因經過 24 小時或重新啟動而再次觸發。若 A 有後續版本，或其他已監控項目符合新版本條件，仍顯示完整可更新清單。未監控的 B 自己改版不觸發提醒。下次再選 A 時，若仍需升級未監控的 B，就重新徵求同意。共用相依造成的 24 小時延後與此規則分開儲存，互不覆蓋。
 
 | 操作 | 預期 |
 | --- | --- |
@@ -120,8 +138,17 @@
 | 手動檢查發現 D，按「監控」 | 留在前景，這次就查 D。若 D 可更新，列入清單，仍須按「更新」才安裝 |
 | A、B、C 等待下一版本時發現新安裝的 D | 先詢問 D。選擇監控且 D 有更新時列 A、B、C、D。若 D 尚無更新，單純加入監控不解除等待 |
 | A 必須升級未監控的 B，使用者同意 | 列出 B 的異動後，本次更新 A 和 B。B 的長期監控狀態不變 |
-| A 和 C 都需要未監控的 B，E 與 B 無關，使用者拒絕 | B 不變，A 和 C 標示略過，不為它們關閉程式。E 可繼續。若沒有可執行項目，則不啟動升級 |
+| A 和 C 都需要未監控的 B，E 與 B 無關，使用者拒絕或關閉授權視窗 | B 不變，A、C 不關閉，兩者均套用「下一版本更新時提醒我」，E 可繼續。即使全部都因此略過，也不再詢問提醒時間 |
+| 拒絕未監控的 B 後重新開機、經過 24 小時或僅 B 改版 | A 不因此觸發提醒。若 A 或其他已監控項目符合新版本條件，重新列出完整清單。再次選 A 且仍需升級未監控的 B 時要重新授權 |
 | 勾選 A，未勾選已監控的 B、C，只有 B 是 A 必須升級的相依套件 | 列出 A 將一併升級 B，不再詢問相依授權。A、B 一起更新，C 延後 24 小時 |
+| A 正在使用，未勾選 A，只勾選 B 和獨立的 E。A、B 共用 F，B 需升級 F | 不要求關閉 A，A、B 延後 24 小時，F 不變，E 正常更新 |
+| 同時勾選 A、B、E，對使用中的 A 按「稍後提醒」。B 需升級 A 使用的 F | 即使已同意升級 B，仍延後 A、B 24 小時。F 不變，E 繼續，不重問提醒時間 |
+| A 正在使用 F，B 透過其他套件間接升級 F，且 F 已受監控或已同意升級 | B 同樣延後 24 小時。任何獨立執行的升級都不得改動 F |
+| A 正在使用 F，B 也需要 F，但 B 的更新無須變更 F 或 A | 若其他條件均符合，允許升級 B。單純共用套件不構成延後理由 |
+| 按「關閉 App」後 A 等待存檔至逾時，B 必須升級 A 使用的 F，E 獨立 | A 顯示「失敗（關閉逾時）」，無強制結束或代答。B 延後 24 小時，F 保留原版本，E 可完成。「確定」反灰，保留「重試失敗項目」及「稍後處理」 |
+| A 在期限後才退出，使用者隨後按「重試失敗項目」 | 遲到的退出事件不會觸發升級。重試時重新評估 A 及必要相依，不自動重跑已延後的 B 或已完成的 E |
+| A 在送出退出要求後、期限內儲存文件並正常結束 | 確認退出且安裝前重查通過才可升級。若 A 在安裝前重新啟動，不得變更使用中的 F |
+| 英文與繁中視窗顯示長套件名、版本及不同更新狀態 | 使用 Stein 名稱與復古像素視覺。標籤、版本及按鈕清楚可讀，成功、失敗及延後都有文字與圖示，停用按鈕清楚可辨 |
 | 監控 A、B、C，但未監控的 D 出現新版本 | D 不觸發「下一版本」提醒，也不以獨立更新項目出現在清單 |
 | 在「選擇更新」按「全不選」或取消最後一個勾選 | 「更新」立即反灰，按 Return 也不能送出。視窗保留，「取消」仍可用。重新勾選一項後「更新」恢復可按，原監控清單不變 |
 | 本批更新全部驗證成功後，在「更新進度」按「確定」 | 直接退回背景、隱藏 Dock 圖示，不再開啟完成視窗 |
@@ -145,21 +172,21 @@
 
 - [無固定版本的 Cask](https://docs.brew.sh/Cask-Cookbook) 可能要下載檔案比對，增加流量。顯示「最新版本號未提供」，有可靠內容指紋才用於下一版本提醒。遇到無可靠版本或指紋時，建議標明無法判斷，避免反覆彈窗或宣稱已是最新版。
 - 套件被鎖定、停用、來源失聯或需要新授權時，保留狀態並解釋原因。CLI 失敗、離線及部分來源失敗不可宣稱「沒有更新」。建議背景採有上限的延遲重試，手動檢查顯示原因。
-- 先預覽升級影響。對未監控的必要相依升級先取得同意。Homebrew 也可能升級反向相依套件或修復連結。若無法確定屬於必要異動，建議停止受影響項目並說明。若有人從 Terminal 同時修改安裝，先重查再執行。
+- 參考 [Homebrew 指令手冊](https://docs.brew.sh/Manpage)，以 `brew upgrade --dry-run` 預覽變更，對可能變動的每個 Formula 分別用 `brew uses --installed --recursive` 找出已安裝的直接及間接使用者。多個 Formula 一起查會取交集，可能漏掉只用其中一項的程式。套件宣告與預覽都無法證明程式已退出。須交叉比對本機安裝紀錄及執行狀態，考慮 Homebrew 也可能更新反向相依套件或重裝連結損壞的項目。若異動範圍無法確定，保留受影響項目並說明。若有人從 Terminal 同時修改安裝，先重查再執行。
 - App 目錄已有多份同名程式時，以 Homebrew 管理路徑核對目標。歸屬不明就暫停該項。升級後核對安裝紀錄、實際 App 路徑與可取得的版本，避免把其他副本誤判為成功。保留其他來源的副本與使用者設定。
 
 **macOS 行為。** 建議以原生 Swift、AppKit 與 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 評估背景工作與前景視窗，技術架構待驗證。使用者層級的背景服務會在[登入](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29)後運行，系統授權由使用者控制。透過[喚醒事件](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification)和持久化提醒處理睡眠或關機錯過的時間。鎖定期間避免顯示視窗。macOS [保留前景焦點決定權](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation)，無法取得時建議顯示 Dock 圖示並請求注意。
 
-**安全與資源。** [送出結束要求](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29)後，必須實際驗證退出。[一般結束通知](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification)可能漏掉背景 App。CLI 工作、服務或無法辨識的程序若不能安全關閉，就延後受影響的項目及依賴它的更新，讓無關項目繼續。保留服務原啟動設定，不強制停止工作。套件管理器共用安裝目錄及鎖，寫入操作需協調，獨立查詢可在限制資源下並行。使用真實進度，無可用百分比時顯示階段。預設資料留在本機，更新檢查會聯絡 Homebrew、現有 Tap 和必要的上游來源。無須自建伺服器，發佈方式、簽章、時程與預算待確認。
+**安全與資源。** [送出結束要求](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29)後，以[實際退出狀態](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated)確認結果。[儲存文件流程](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29)可能延遲或取消退出。已送出的退出要求由目標程式處理，Stein 逾時只能停止等待。Apple 說明 App Sandbox 內的程式無法用此 API 結束其他 App，需在封裝前驗證。[一般結束通知](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification)可能漏掉背景 App。遇到無法安全處理的 CLI 工作、服務或不明程序，保留正在使用的相依套件並依第 3 節區分延後與失敗。保留服務原啟動設定，不強制停止工作。套件管理器共用安裝目錄及鎖，寫入操作需協調，獨立查詢可在限制資源下並行。使用真實進度，無可用百分比時顯示階段。預設資料留在本機，更新檢查會聯絡 Homebrew、現有 Tap 和必要的上游來源。無須自建伺服器，發佈方式、簽章、時程與預算待確認。
 
 ### 6. 建議的實作與驗收順序
 
 1. 先用測試資料及唯讀查詢驗證 Formula、Cask、第三方 Tap、鎖定與特殊版本判定。新增套件不需修改 App。
 2. 驗證英語與繁中、首次設定、主動停查、重新啟動、安裝清單比對、新項目詢問與選擇保存、手動入口、前景和背景檢查、Dock 圖示、各視窗關閉鈕的行為與全部提醒案例。測試全程不得開啟終端機視窗。
-3. 在隔離環境驗證未監控相依的同意與拒絕、共用相依、正常關閉、拒絕退出、背景程式、服務、部分失敗、重試與升級後核對。
+3. 在隔離環境驗證相依升級授權與拒絕後的提醒、共用相依的兩種延後情境、間接相依、正常退出、存檔逾時、遲到的退出通知、背景服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
-**實作前待確認的建議**為清醒期間每 6 小時例行檢查一次，以及程式無法安全退出時延後受影響的更新、繼續其他獨立項目。
+**實作前待確認的建議**為清醒期間每 6 小時例行檢查一次，正常退出要求送出後每個程式最多等待 60 秒。
 
 ---
 
@@ -170,20 +197,21 @@
 | Topic | Decision and rationale |
 | --- | --- |
 | Problem and audience | Mac users managing software with Homebrew can miss updates for rarely opened apps. Development tools and libraries may need to stay at specific versions. |
-| Core value | Users choose what to monitor over time and what to upgrade in each batch. BrewBell checks in the background and uses Homebrew for approved upgrades, reducing manual installer downloads. |
+| Core value | Users choose what to monitor over time and what to upgrade in each batch. Stein checks in the background and uses Homebrew for approved upgrades, reducing manual installer downloads. |
 | First release scope | Native Traditional Chinese and English windows, initial setup, prompts for new installations, manual and background checks, reminders, dependency details and consent, verified app exit, progress, result verification and retries. |
 | Excluded approaches | Unattended bulk upgrades can disrupt development environments. Cross-manager updates, manually overwriting apps with matching names and operating a push service are outside the first release. |
-| Constraints and risks | BrewBell relies on a local Homebrew installation, accessible package sources and macOS background permissions. Dependencies may change and processes may refuse to exit safely. The proposed response is to defer affected updates, explain why and continue independent work. |
+| Constraints and risks | Stein relies on a local Homebrew installation, accessible package sources and macOS background permissions. Check shared dependencies and running software before upgrades. Protect packages in use and defer changes that would affect them. Record a quit timeout as a failure for that target and continue independent updates. |
 | Acceptance criteria | Confirming an empty monitoring list suspends checks. An empty update selection cannot be submitted. List required monitored dependencies and obtain consent for unmonitored ones. After success, a foreground check with no updates or skipping all updates, return to the background and hide the Dock icon as specified in section 3. |
 | Proposed implementation order | Validate inventory and versions with read-only checks, then windows, reminders and persistence. Test upgrades in isolation before checking login, wake and recovery. The six-hour interval in section 5 remains a proposal. |
 
 ### 1. Purpose and scope
 
-BrewBell helps Mac users maintain infrequently opened apps, command-line tools and libraries installed through Homebrew. Checks cover the user’s monitored items while those programs are closed. The user chooses what to install before BrewBell requests a package upgrade. Tendedero and XnView MP are acceptance cases. The picker reads the full local Homebrew inventory. Only monitored items can independently trigger reminders.
+Stein helps Mac users maintain infrequently opened apps, command-line tools and libraries installed through Homebrew. Checks cover the user’s monitored items while those programs are closed. The user chooses what to install before Stein requests a package upgrade. Tendedero and XnView MP are acceptance cases. The picker reads the full local Homebrew inventory. Only monitored items can independently trigger reminders.
 
 - **Available for monitoring** are all installed formulae, casks, dependencies, CLI tools and items from existing third-party taps. Show names and available target versions. Respect installation sources, settings and pins.
 - **Outside the first release** are software installed outside Homebrew, cross-manager upgrades, unattended package installation without user confirmation, removing pins, deleting unrelated app copies, storing passwords and running a custom push server.
 - **Artwork** uses [round two, option D](BrewBell-concepts-02.png), with a dark green tile, pixel-art mug and two upward chevrons. See the [standalone PNG](BrewBell-D.png) and [design record](Icon-design.md).
+- **Name and interface.** [Stein](https://www.dictionary.com/browse/stein) refers to a traditional German beer mug and matches icon D. All windows share a refined retro aesthetic. Keep the original banner with wooded hills, a small brewery and low, wide copper vessels inside its arched windows. Use pixel art in headers, status symbols and button details. Use readable system type for Traditional Chinese and English, tabular digits for versions, and text alongside status icons. See [visual direction and mockups](Stein-interface.md).
 
 ### 2. Monitoring and launch behavior
 
@@ -222,35 +250,50 @@ The **monitoring list** controls which installed items can trigger checks and re
 
 **Suggested grouping.** Separate casks, requested formulae and dependencies. Grouping affects display only and grants no permission to upgrade.
 
-**Native interface.** All checks, updates, errors and retries use native windows. BrewBell never opens Terminal, iTerm or an embedded terminal. Use system authorization UI when available. If a prompt cannot be handled safely, explain why and hold the affected item without collecting passwords.
+**Native interface.** All checks, updates, errors and retries use native windows. Stein never opens Terminal, iTerm or an embedded terminal. Use system authorization UI when available. If a prompt cannot be handled safely, explain why and hold the affected item without collecting passwords.
 
 ### 3. Update and reminder windows
 
 | Situation | Observable behavior |
 | --- | --- |
 | Language | Follow the primary macOS language. Use Traditional Chinese for Chinese and English for all other languages. Provide no separate language setting. |
-| Background | BrewBell is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
+| Background | Stein is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
 | Startup and wake | Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
 | Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Include a checkbox, name and available version per item. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
 | Update button | Disable Update immediately when no items are checked, whether the user clicks Deselect All or clears the last checkbox. Prevent submission until at least one item is checked again. Clearing the selection alone keeps the window open without showing a reminder. |
 | Cancel | Cancel remains available with zero items checked. Cancel and the red window close control both dismiss selection and open the reminder dialog. |
 | Reminder | Show a dropdown with OK at bottom right. OK saves the selection. Closing with the red button always uses 24 hours, even if another option was highlighted. Return to the background and hide the Dock icon. |
 | Partial upgrades | Defer monitored items left unchecked and unchanged for 24 hours. |
-| Required monitored dependencies | If upgrading A requires upgrading monitored B, show “Updating A will also upgrade B” in the upgrade details. Include B even if unchecked in this batch, without a second dependency confirmation. |
-| Required unmonitored dependencies | When upgrading A requires upgrading unmonitored B, first show why A needs B and list B’s installed and target versions. Upgrade both only after explicit approval. Consent covers this batch only and B stays unmonitored. Declining or dismissing leaves B unchanged and skips A and any other items requiring that change. Independent items can proceed. |
-| Order of decisions | Resolve dependencies before requesting app termination or performing upgrades. Combine requests for the same B upgrade. Reassess any changes to versions or dependencies. Earlier consent cannot cover additional changes. Do not count skipped items as successes. If all items are skipped, return to the reminder flow without running an upgrade. |
-| Running software | Update closes selection and opens per-item progress. Resolve dependencies first, then check foreground and background apps and services for remaining targets. Show Remind Me Later and Quit App per affected target. Prompts stay above BrewBell’s own windows, newest on top. |
-| Safe exit | Remind Me Later defers for 24 hours without another dropdown. Quit App requests normal termination. Confirm that all targets remaining in the batch have stopped before installation and recheck before applying the changes. Wait or defer if a document is unsaved, termination is cancelled or a process relaunches. Never force quit. |
-| Progress | Display verified state for each target and required dependency. Distinguish skipped items from successful ones. Keep OK at bottom right disabled until all targets in the active batch are verified successful. OK returns to the background. |
-| Failure | Keep successful results and show failure reasons. Keep OK disabled. Offer Retry Failed Items and Handle Later. Handle Later defers only unfinished items for 24 hours. |
+| Required monitored dependencies | If upgrading A requires upgrading monitored B, show “Updating A will also upgrade B” without another dependency prompt, even if B is unchecked. Shared dependency protection takes precedence if changing B would affect running software. |
+| Required unmonitored dependencies | When upgrading A requires upgrading unmonitored B, first show why A needs B and list B’s installed and target versions. Upgrade both only after explicit approval for this batch. Keep B unmonitored. Declining or closing the consent dialog leaves B unchanged, keeps A open and assigns “Remind me when a new version is available” to A and any other targets in this batch that require changing B. Independent items continue. |
+| Order of decisions | Identify affected installations and exclude upgrades that would interfere with running software outside the intended quit requests. Combine prompts for a shared unmonitored dependency. Request app exit only after securing necessary consent. Reassess changes to versions or dependencies. Earlier consent cannot cover additional changes. |
+| Running software | Update closes selection and opens per-item progress. Offer Remind Me Later and Quit App for eligible targets that are still running. Keep prompts above Stein’s other windows, newest on top. If the user defers an item, withdraw any pending prompts to close affected targets and retain unrelated work. |
+| Safe exit | Remind Me Later defers for 24 hours. Quit App requests a normal exit only. Verify that the remaining targets have actually stopped and check again before installation. Never force quit or decide whether to save or discard changes. |
+| Progress | Show progress and outcomes separately for each item. Distinguish success, failure, deferral and an unchanged version. Keep OK at bottom right disabled until all active targets are verified successful. OK returns to the background. |
+| Failure | Keep successful results, show failure reasons and disable OK. Retry Failed Items rechecks only failed targets, their required dependencies and running state. Handle Later defers failed items for 24 hours. Preserve existing reminders for other items in both cases. |
 
-#### When each window returns BrewBell to the background and hides the Dock icon
+#### Protect shared dependencies in use
 
-| Situation | Window | Action that returns BrewBell to the background |
+Suppose A and B use F, and upgrading B requires changing F. Check whether A is using F even if the user selected only B. Apply this protection even if F is monitored, approved for this batch or explicitly selected.
+
+1. **Check impact.** Compare the changes required for each target with direct and transitive dependencies of running software. Include unchecked, deferred and unmonitored consumers. If B can proceed without upgrading, reinstalling or otherwise changing F and there are no other conflicts, allow it to continue.
+2. **Protect ongoing work in A.** When both A and B are upgradable, defer both for 24 hours and keep F unchanged if A is running and unchecked or the user selects Remind Me Later for A. If A is unmonitored or has no update, still protect F without adding a reminder for A. Even if B was approved, withhold every upgrade that would change F. Never request that an excluded A quit just to update B.
+3. **Recheck.** Reassess the remaining plan after decisions, after exit results and immediately before installation. Also defer targets whose transitive dependency changes would affect F. Continue independent updates that leave A, B and F unaffected. Only submit targets determined safe to Homebrew, keeping protected packages out of every batch.
+
+#### Quit timeouts and unsaved documents
+
+- Track a separate deadline for each approved quit request. Start it when sending the normal quit request. Time spent awaiting the user's decision to click Quit App does not count. The proposed limit is **60 seconds**, pending confirmation.
+- Prompt the user to check for save dialogs while waiting. If exit remains unconfirmed at the deadline, stop waiting and mark that target “Failed (quit timed out)”. Leave the app and its dialogs under the user's control. Never force quit, answer a dialog or start that target's upgrade.
+- If A times out, keep F protected. Defer B for 24 hours if it requires changing F. Keep A in the failed list. A late exit cannot resume the failed upgrade automatically. Retry Failed Items rechecks the plan without automatically retrying B or successful items.
+
+#### When each window returns Stein to the background and hides the Dock icon
+
+| Situation | Window | Action that returns Stein to the background |
 | --- | --- | --- |
 | Updates complete | Update progress | After all updates in the batch are verified, click OK at the bottom right of the same window. No separate completion window opens. |
 | A foreground check finds no updates | “No apps or packages need updating” result | Click OK at the bottom right. Background checks with no updates never show this window. |
-| Skip all updates | Update selection → Reminder | Cancel or the red close button in update selection opens the reminder dialog in the foreground. BrewBell returns to the background only after OK saves the chosen reminder or the red close button applies the 24-hour default. |
+| Skip all updates in selection | Update selection → Reminder | Cancel or the red close button in update selection opens the reminder dialog in the foreground. Stein returns to the background only after OK saves the chosen reminder or the red close button applies the 24-hour default. |
+| After clicking Update, all targets have a deferral and none failed | Update progress | Save the individual reminders and return to the background without another reminder dialog. If any target failed, including a quit timeout, keep failure actions available. |
 
 ### 4. Reminder rules
 
@@ -262,6 +305,8 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Remind me when a new version is available | Remember the monitored candidates and their target versions as a group. A later version of any member or a newly upgradable monitored item brings back the complete current list of monitored updates. |
 
 **Evaluate the trigger and the visible list separately.** An unchanged candidate set, removing an item, reordering the list or failing to check does not count as a new release. Stop old reminders for items removed from monitoring. Check for Updates can show all monitored updates at any time. Proposed behavior is to change a reminder only on a confirmed action, leaving the deadline unchanged during routine checks.
+
+**Keep reasons separate.** If consent for an unmonitored dependency is declined, apply the existing new-version reminder rule using the monitored candidate versions at that time. A restart or the passage of 24 hours cannot trigger the same release again. A later release of A or another qualifying monitored update brings back the full update list. A new version of unmonitored B alone cannot trigger a reminder. If A is selected again and still requires upgrading unmonitored B, obtain fresh consent. Track shared-dependency deferrals of 24 hours separately so neither reminder overwrites the other.
 
 | Test | Expected behavior |
 | --- | --- |
@@ -279,8 +324,17 @@ The **monitoring list** controls which installed items can trigger checks and re
 | A manual check discovers D. Choose Monitor | Keep the foreground window, check D immediately and list it if outdated. Installation still requires Update |
 | Detect newly installed D while A, B and C are deferred until the next version | Ask about D first. If accepted and outdated, show A, B, C and D. Adding a current D alone does not end the deferral |
 | A needs an upgrade of unmonitored B and the user agrees | Disclose B and upgrade A and B for this batch only. Keep B unmonitored |
-| A and C both need unmonitored B, E is independent and the user declines | Leave B unchanged. Mark A and C skipped without closing their processes. E may continue. If nothing remains, do not invoke an upgrade |
+| A and C both need unmonitored B, E is independent, and the user declines or closes the consent prompt | Leave B unchanged. Keep A and C open and use the new-version reminder for both. Proceed with E. Even if all items are deferred this way, skip the reminder dialog |
+| Restart, wait 24 hours or change only unmonitored B after declining B | A does not trigger a reminder on those grounds. A qualifying release of A or another monitored item restores the full list. Selecting A again requires fresh consent if unmonitored B still needs an upgrade |
 | Select A and leave monitored B and C unchecked. Only B must be upgraded for A | Show that updating A will also upgrade B without another dependency prompt. Upgrade A and B together and defer C for 24 hours |
+| A is in use. Select only B and independent E. A and B share F and B must upgrade F | Leave A running without asking it to quit, defer A and B for 24 hours, preserve F and upgrade E |
+| Select A, B and E, then choose Remind Me Later for running A. B requires upgrading F used by A | Even with B approved, defer both A and B for 24 hours. Preserve F, continue E and skip the reminder dialog |
+| A uses F, B would indirectly upgrade F, and F is already monitored or approved | Defer B for 24 hours. No independent upgrade may change F |
+| A and B use F but upgrading B would leave both F and A untouched | Allow B if otherwise eligible. Merely sharing a dependency does not require deferral |
+| After Quit App, A waits at a save prompt past the deadline. B must upgrade F used by A, and E is independent | Show “Failed (quit timed out)” for A. Never force quit or answer the prompt. Defer B for 24 hours, preserve F and allow E to finish. Disable OK and offer Retry Failed Items and Handle Later |
+| A exits late and the user then chooses Retry Failed Items | A late exit cannot trigger installation. Recheck A and its required dependencies on retry without automatically retrying deferred B or completed E |
+| A saves and exits normally after the quit request but before the deadline | Require verified exit and a final preflight before upgrading. If A relaunches before installation, protect F while in use |
+| Display long package names, versions and different outcomes in English and Traditional Chinese | Use the Stein name and retro pixel styling. Keep labels, versions and controls legible. Pair success, failure and deferral text with icons and distinguish disabled buttons |
 | Monitor A, B and C while unmonitored D gets an update | D cannot trigger a new-version reminder or appear as an independent update |
 | Click Deselect All or clear the last checkbox in update selection | Disable Update immediately and prevent submission with Return. Keep the window open and Cancel available. Checking an item enables Update again. Preserve the monitoring list |
 | Click OK in update progress after all upgrades in the batch are verified | Return to the background and hide the Dock icon without opening a separate completion window |
@@ -304,18 +358,18 @@ The **monitoring list** controls which installed items can trigger checks and re
 
 - [Unversioned casks](https://docs.brew.sh/Cask-Cookbook) may require downloading a file for comparison. Label a missing version as “Version unavailable”. Use a reliable content fingerprint when possible. If neither is available, indicate that detection is inconclusive to avoid repeated prompts or a false all-clear.
 - Surface pins, disabled packages, unavailable sources and authorization requirements. Offline checks, command failures and partial results must never produce a false all-clear. Use bounded retries for background failures and show reasons during manual checks.
-- Preview the upgrade impact. Obtain consent before upgrading an unmonitored dependency. Homebrew can also upgrade dependents or repair broken linkage. If the necessity of an extra change cannot be established, the proposed behavior is to hold the affected item and explain why. Recheck if another Homebrew operation changes the installation.
+- The [Homebrew manual](https://docs.brew.sh/Manpage) documents `brew upgrade --dry-run` to preview changes and `brew uses --installed --recursive` to find installed direct and transitive dependents. Query each potentially changed formula separately. Passing several returns an intersection and can miss consumers of just one formula. Neither declarations nor a preview establish process exit. Cross-check local receipts and running software, accounting for possible upgrades of outdated dependents or reinstalls for broken linkage. Hold affected upgrades and explain uncertainty if the scope is unclear. Recheck if another Homebrew operation changes the installation.
 - Identify the Homebrew-managed app by path when duplicates exist. Pause on ambiguous ownership. Verify the receipt, path and available version after upgrading, preserving unrelated copies and user settings.
 
 **macOS behavior.** Evaluate native Swift, AppKit and [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) for the UI and background work. Architecture remains open. User-level services run after [login](https://developer.apple.com/documentation/servicemanagement/smappservice/register%28%29) subject to approval. Combine persisted deadlines with [wake events](https://developer.apple.com/documentation/AppKit/NSWorkspace/didWakeNotification) to recover missed work. Avoid displaying over a locked screen. [macOS controls activation](https://developer.apple.com/documentation/appkit/passing-control-from-one-app-to-another-with-cooperative-activation). If focus is unavailable, show the Dock icon and request attention.
 
-**Safety and resources.** Verify actual exit after [requesting normal termination](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29). [Ordinary termination notifications](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification) can omit background apps. Defer affected targets and their dependent upgrades when active CLI jobs, services or unidentified processes cannot be stopped safely. Let independent targets proceed. Preserve service startup settings. Coordinate writes that share the Homebrew prefix and locks. Bound concurrent independent reads. Show actual phases where percentages are unavailable. Keep state local, with checks contacting Homebrew, existing taps and necessary upstream sources. There is no need for a custom server. Distribution, signing, schedule and budget remain open.
+**Safety and resources.** Check [actual exit](https://developer.apple.com/documentation/appkit/nsrunningapplication/isterminated) after [requesting normal termination](https://developer.apple.com/documentation/appkit/nsrunningapplication/terminate%28%29). [Document saving](https://developer.apple.com/documentation/appkit/nsapplication/terminate%28_%3A%29) can delay or cancel termination. The target controls a pending request. Stein can stop waiting when the deadline expires. Apple documents that sandboxed apps cannot use this API to quit other apps. Verify this constraint before packaging. [Ordinary termination notifications](https://developer.apple.com/documentation/appkit/nsworkspace/didterminateapplicationnotification) can omit background apps. For CLI jobs, services or unknown processes that cannot be stopped safely, protect in-use dependencies and distinguish deferrals from failures as in section 3. Let independent targets proceed. Preserve service startup settings. Coordinate writes that share the Homebrew prefix and locks. Bound concurrent independent reads. Show actual phases where percentages are unavailable. Keep state local, with checks contacting Homebrew, existing taps and necessary upstream sources. There is no need for a custom server. Distribution, signing, schedule and budget remain open.
 
 ### 6. Proposed implementation and verification order
 
 1. Validate discovery with fixtures and read-only queries, including formulae, casks, third-party taps, pins, unusual versions and newly installed packages.
 2. Verify localization, first run, persistent suspension, relaunch, inventory comparison, new-item prompts, saved decisions, the home window, foreground and background checks, Dock transitions, the close button behavior in each window and the reminder test matrix. No terminal window should appear in any flow.
-3. In an isolated environment, test acceptance and rejection of unmonitored dependency upgrades, shared dependencies, graceful exit, refused exits, background apps, services, partial failure, retries and post-upgrade verification.
+3. In isolation, verify dependency consent and post-refusal reminders, both shared dependency deferrals, transitive dependencies, graceful exit, a timeout at a save prompt, late exit notifications, background services, partial failures, retries and post-upgrade checks.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
-**Proposals for confirmation before implementation** include checking every six hours while awake and deferring only affected upgrades when a process cannot exit safely while allowing independent work to continue.
+**Proposed values for confirmation** are six hours between routine checks while awake and a 60-second timeout per app from the moment a normal quit request is sent.
