@@ -59,24 +59,29 @@ public struct BatchResult {
 }
 
 public enum ExitChoice {
-    case later, quit(AppInstance?), keepSessions
+    case later, quit(QuitApproval), keepSessions
 }
 public enum ExitOutcome: Equatable {
     case stopped, closed(ClosedApp), keepSessions, timedOut, refused, blocked(String)
 
-    public static func remaining(_ names: Set<String>, timedOut: Bool) -> ExitOutcome {
+    case residual(ClosedApp, String)
+
+    public static func remaining(_ names: Set<String>, timedOut: Bool, mainExited: Bool = false) -> ExitOutcome {
         guard !names.isEmpty else { return timedOut ? .timedOut : .refused }
-        let detail = names.sorted().prefix(6).joined(separator:", ") + (names.count > 6 ? " …" : "")
+        let detail = names.sorted().joined(separator:"\n")
         let reason = timedOut ? tr("關閉逾時。", "Quit timed out. ") : ""
-        return .blocked(reason + tr("仍在執行的程序有 \(detail)。請正常結束後重試。",
-                                    "Still running: \(detail). Quit normally and retry."))
+        let message = mainExited
+            ? tr("主程式已退出，以下子程序仍在執行。請正常結束後重試。",
+                 "The main app quit, but these processes are still running. Quit them normally and retry.")
+            : tr("以下程序仍在執行。請正常結束後重試。","These processes are still running. Quit them normally and retry.")
+        return .blocked(reason + message + "\n" + detail)
     }
 
-    var message: String {
+    public var message: String {
         switch self {
         case .timedOut: return tr("60 秒內未能確認程式已退出，請檢查背景程序或未完成的操作。",
                                   "Exit was not confirmed in 60 seconds. Check background processes or pending work.")
-        case .blocked(let reason): return reason
+        case .blocked(let reason), .residual(_,let reason): return reason
         case .refused: return tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
         case .keepSessions: return AppSessions.caution
         case .stopped, .closed: return ""
@@ -89,7 +94,7 @@ public enum ExitOutcome: Equatable {
     func running(in installed: [Item]) async throws -> Set<String>
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice]
-    func quit(_ item: Item, approved: AppInstance?) async -> ExitOutcome
+    func quit(_ item: Item, approved: QuitApproval) async -> ExitOutcome
     func reopen(_ requests: [ReopenRequest]) async -> [String:String]
     func progress(_ state: BatchResult)
 }
@@ -278,7 +283,8 @@ struct DependencyGraph {
                 blocked.insert(item.id)
                 result.notices[item.id] = action.message
                 protect(try await refresh(), allowQuit:true)
-            case .timedOut, .refused, .blocked:
+            case .timedOut, .refused, .blocked, .residual:
+                if case .residual(let app,_) = action { closed.append((item,app)) }
                 blocked.insert(item.id)
                 timedOut.insert(item.id)
                 let message = action.message

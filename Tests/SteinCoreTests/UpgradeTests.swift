@@ -53,7 +53,9 @@ private actor Store: UpgradeService {
     var latest = BatchResult()
     var atRestore: BatchResult?
     var warnings: [String:String] = [:]
-    var multiple = Set<String>()
+    var uncertain = Set<String>()
+    var approved = QuitApproval(owners:[])
+    var ownersPerQuit = [Int]()
     var requiredAfterSkippingA: Set<String> = []
     var conflicts = [String:String]()
     var conflictAfter = 0
@@ -68,10 +70,11 @@ private actor Store: UpgradeService {
         prompts += 1
         requiredAfterSkippingA = needed([a.id])
         return Dictionary(uniqueKeysWithValues: items.map {
-            ($0.id, multiple.contains($0.id) ? .keepSessions : (later ? .later : .quit(nil)))
+            ($0.id, uncertain.contains($0.id) ? .keepSessions : (later ? .later : .quit(approved)))
         })
     }
-    func quit(_ item: Item, approved: AppInstance?) async -> ExitOutcome {
+    func quit(_ item: Item, approved: QuitApproval) async -> ExitOutcome {
+        ownersPerQuit.append(approved.owners.count)
         quitCalls += 1
         let outcome = extraResults[item.id] ?? exitResult
         switch outcome {
@@ -133,9 +136,37 @@ final class UpgradeTests: XCTestCase {
         XCTAssertNotNil(result.notices[b.id])
     }
 
-    @MainActor func testNoQuitForMultipleInstancesProtectsSharedDependencies() async {
+    @MainActor func testMultipleOwnersMakeOneDecisionAndReopenOnceAfterSharedUpdate() async {
         let ui = Operator()
-        ui.multiple = [a.id]
+        let app = signedApp
+        ui.approved = QuitApproval(owners:Set([Int32(11),22].map {
+            AppInstance(pid:$0,started:Date(),path:app.path,identifier:app.identifier,executable:app.executable)
+        }))
+        ui.exitResult = .closed(app)
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(ui.ownersPerQuit,[2])
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(r.ids(.verified),monitor)
+    }
+
+    @MainActor func testResidualHelperBlocksSharedUpgradeAndReportsEveryName() async {
+        let ui = Operator()
+        let names = Set((0...9).map { "abc_helper_\($0).app (PID \(140 + $0))" })
+        let message = ExitOutcome.remaining(names,timedOut:true,mainExited:true).message
+        for name in names { XCTAssertTrue(message.contains(name)) }
+        ui.exitResult = .residual(signedApp,message)
+        let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
+        XCTAssertEqual(r.states[a.id],.failed(message))
+        XCTAssertEqual(r.states[b.id],.deferred)
+        XCTAssertEqual(r.states[f.id],.protected)
+        XCTAssertEqual(r.ids(.verified),[e.id])
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(ui.restored.first?.upgraded,false)
+    }
+
+    @MainActor func testNoQuitForUncertainIdentityProtectsSharedDependencies() async {
+        let ui = Operator()
+        ui.uncertain = [a.id]
         let r = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor)
         XCTAssertEqual(ui.quitCalls,0)
         XCTAssertEqual(r.ids(.deferred),[a.id,b.id])

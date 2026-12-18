@@ -19,12 +19,36 @@ final class AppLifecycleTests: XCTestCase {
         let item = Item(kind:.cask,token:"a",version:"1",paths:[path])
         let parent = instance()
         let helper = instance(12,root:path + "/Contents/MacOS/Nested.app")
-        XCTAssertEqual(AppSessions.classify([parent,helper,instance(13,root:helper.path)],item:item),.single(parent))
+        XCTAssertEqual(AppSessions.classify([parent,helper,instance(13,root:helper.path)],item:item),.active([parent]))
         XCTAssertEqual(AppSessions.classify([helper],item:item),.none)
-        XCTAssertEqual(AppSessions.classify([parent,instance(21)],item:item),.ambiguous)
+        XCTAssertEqual(AppSessions.classify([parent,instance(21)],item:item),.active([parent,instance(21)]))
         XCTAssertEqual(AppSessions.classify([parent,instance(12,root:"/Applications/Copy.app")],item:item),.ambiguous)
-        XCTAssertNotEqual(AppSessions.single(parent),AppSessions.single(instance(started:456)))
+        XCTAssertNotEqual(AppSessions.active([parent]),AppSessions.active([instance(started:456)]))
         XCTAssertEqual(AppSessions.classify([],item:item),.none)
+    }
+
+    func testApprovalCannotExpandOrFollowReusedPIDs() {
+        let first = instance(), second = instance(22)
+        let approved = QuitApproval(owners:[first,second],family:[11:first.started!,22:second.started!])
+        XCTAssertTrue(approved.permits(.active([second]),processes:[22:second.started!]))
+        XCTAssertTrue(approved.permits(.none,processes:[:]))
+        XCTAssertFalse(approved.permits(.active([first,instance(23)]),processes:[:]))
+        XCTAssertFalse(approved.permits(.active([instance(started:333)]),processes:[:]))
+        XCTAssertFalse(approved.permits(.none,processes:[22:Date(timeIntervalSince1970:333)]))
+        XCTAssertFalse(approved.permits(.none,processes:[989:first.started!]))
+        XCTAssertFalse(approved.permits(.ambiguous,processes:[:]))
+    }
+
+    func testSiblingsAndEmbeddedCandidatesHaveExactBoundaries() {
+        let base = "/Applications/abc.app"
+        let item = Item(kind:.cask,token:"abc",version:"1",paths:[base])
+        for name in ["abc_helper_0.app","abc_helper_1.app","abc Helper (Renderer).app","abc.app/Contents/Helpers/X.app"] {
+            XCTAssertEqual(item.helperHost(for:"/Applications/" + name),base)
+        }
+        for path in ["/Other/abc_helper_0.app","/Applications/abcd_helper_1.app","/Applications/abc_editor.app",
+                     "/Applications/abc.app.copy/Contents/X.app","/Applications/abc_helper_1.app/More.app"] {
+            XCTAssertNil(item.helperHost(for:path))
+        }
     }
 
     func testUnchangedOriginalVersusNewVersion() {
@@ -42,9 +66,9 @@ final class AppLifecycleTests: XCTestCase {
     func testUserOrInstallerRelaunchDoesNotCreateASecondInstance() {
         XCTAssertEqual(LaunchDecision.decide(app(),sessions:.none,idle:true),.open)
         XCTAssertEqual(LaunchDecision.decide(app(),sessions:.none,idle:false),.uncertain)
-        XCTAssertEqual(LaunchDecision.decide(app(),sessions:.single(instance(666)),idle:false),.alreadyRunning)
+        XCTAssertEqual(LaunchDecision.decide(app(),sessions:.active([instance(666),instance(123)]),idle:false),.alreadyRunning)
         XCTAssertEqual(LaunchDecision.decide(app(),sessions:.ambiguous,idle:false),.uncertain)
-        XCTAssertEqual(LaunchDecision.decide(app(),sessions:.single(instance(root:"/Applications/Copy.app")),idle:true),.uncertain)
+        XCTAssertEqual(LaunchDecision.decide(app(),sessions:.active([instance(root:"/Applications/Copy.app")]),idle:true),.uncertain)
     }
 
     func testValidationKeepsMissingRecordsAligned() async throws {
