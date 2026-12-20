@@ -4,7 +4,7 @@
 
 ## 繁體中文
 
-**[下載 Stein 0.3.6 · Apple 晶片版 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)**　[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest) · [所有版本](https://github.com/hawkiyc-research/Stein/releases)
+**[下載 Stein 0.4.0 · Apple 晶片版 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip)**　[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest) · [所有版本](https://github.com/hawkiyc-research/Stein/releases)
 
 Stein 是 macOS 上的通用 Homebrew 更新管理工具，支援 Homebrew 安裝的 App、命令列工具和函式庫。即使你很少開啟某個 App，Stein 也能在背景替它檢查更新。**你決定長期監控哪些項目，也決定這次要安裝哪些更新。** 例如，你可以追蹤常用的看圖工具，先不追蹤開發專案使用的編譯器。若更新需要連帶變更未監控的相依套件，Stein 會先徵求你的同意。
 
@@ -34,17 +34,17 @@ brew install --cask hawkiyc-research/tap/stein
 
 #### 直接下載 ZIP
 
-1. 到[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)的 **Assets** 下載 `Stein-版本號.zip`。若要安裝 0.3.6，可[直接下載 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)。GitHub 自動產生的 `Source code` 壓縮檔供自行編譯使用。
+1. 到[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)的 **Assets** 下載 `Stein-版本號.zip`。若要安裝 0.4.0，可[直接下載 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip)。GitHub 自動產生的 `Source code` 壓縮檔供自行編譯使用。
 2. 在 Finder 連按兩下 ZIP，將解壓縮後的整個 `Stein.app` 拖進「應用程式」（`/Applications`）。請保留 App 內附的登入服務與授權工具。若已裝舊版，請先看[更新 Stein 或解除安裝](#更新-stein-或解除安裝)。
 3. 從「應用程式」開啟 Stein，完成下方的監控選擇與兩項授權。
 
 <details>
 <summary>如何核對 ZIP 的 SHA-256</summary>
 
-每個版本的發行說明末尾都有該版 ZIP 的 SHA-256。若將 0.3.6 的 ZIP 存在「下載項目」，可在解壓縮前執行下列指令，將結果與[同版本的發行說明](https://github.com/hawkiyc-research/Stein/releases/tag/v0.3.6)逐字比對。若數值不同，請停止安裝。
+每個版本的發行說明末尾都有該版 ZIP 的 SHA-256。若將 0.4.0 的 ZIP 存在「下載項目」，可在解壓縮前執行下列指令，將結果與[同版本的發行說明](https://github.com/hawkiyc-research/Stein/releases/tag/v0.4.0)逐字比對。若數值不同，請停止安裝。
 
 ```sh
-shasum -a 256 ~/Downloads/Stein-0.3.6.zip
+shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 ```
 
 </details>
@@ -62,7 +62,7 @@ shasum -a 256 ~/Downloads/Stein-0.3.6.zip
 
 ### 檢查更新頻率與語言
 
-開啟 Stein 後，按螢幕左上方的 **Stein** 選單即可修改兩項偏好。勾號代表目前選項，下次啟動時仍會沿用。這兩個子選單適用於目前的原始碼版本，0.3.6 發行版尚未提供。
+開啟 Stein 後，按螢幕左上方的 **Stein** 選單即可修改兩項偏好。勾號代表目前選項，下次啟動時仍會沿用。這兩個子選單從 0.4.0 起提供。
 
 - **Stein → 檢查更新頻率**　預設「每天」。選「每週」會在週一檢查，選「每月」會在每月 1 日檢查。三種排程都使用 Mac 當地時間上午 10 點。切換頻率不會立即發起檢查，也不會更動已排好的提醒。
 - **Stein → 語言**　可選 English、繁體中文或「跟隨系統」（預設）。跟隨系統時，macOS 首選語言為中文就顯示繁體中文，其他語言都顯示英文。更改後選單和視窗會立即切換，SteinAskPass 會在下次啟動授權時使用選定的語言。
@@ -223,7 +223,7 @@ STEIN_LOCAL_CHECK=1 swift test
 
 ## English
 
-**[Download Stein 0.3.6 · Apple silicon ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)** · [Latest release](https://github.com/hawkiyc-research/Stein/releases/latest) · [All releases](https://github.com/hawkiyc-research/Stein/releases)
+**[Download Stein 0.4.0 · Apple silicon ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip)** · [Latest release](https://github.com/hawkiyc-research/Stein/releases/latest) · [All releases](https://github.com/hawkiyc-research/Stein/releases)
 
 Stein is a universal update manager for Homebrew-installed apps, command-line tools and libraries on macOS. It checks for updates in the background even when the apps you track are closed. **Choose what to monitor, then decide what to install each time.** You can keep an image viewer up to date while leaving a compiler off your watch list. If an upgrade needs to change an unmonitored dependency, Stein asks first.
 
@@ -253,17 +253,17 @@ If you installed the same version and build from GitHub, check its origin, wait 
 
 #### Download the ZIP directly
 
-1. Open the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest) and choose `Stein-<version>.zip` under **Assets**, or [download the 0.3.6 ZIP directly](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip). GitHub’s `Source code` archives are for building the app yourself.
+1. Open the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest) and choose `Stein-<version>.zip` under **Assets**, or [download the 0.4.0 ZIP directly](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip). GitHub’s `Source code` archives are for building the app yourself.
 2. Double-click the ZIP in Finder and drag the entire `Stein.app` bundle to Applications (`/Applications`). Keep the login agent and authorization helper inside the bundle. If you already have Stein, follow [Updating or removing Stein](#updating-or-removing-stein).
 3. Open Stein from Applications, choose what to track and set up both permissions as described below.
 
 <details>
 <summary>Verify the ZIP with SHA-256</summary>
 
-The release notes for each version include the SHA-256 digest of its ZIP. For 0.3.6 saved to Downloads, run this command before extracting the archive. Compare the result with the [0.3.6 release notes](https://github.com/hawkiyc-research/Stein/releases/tag/v0.3.6). Stop if the values differ.
+The release notes for each version include the SHA-256 digest of its ZIP. For 0.4.0 saved to Downloads, run this command before extracting the archive. Compare the result with the [0.4.0 release notes](https://github.com/hawkiyc-research/Stein/releases/tag/v0.4.0). Stop if the values differ.
 
 ```sh
-shasum -a 256 ~/Downloads/Stein-0.3.6.zip
+shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 ```
 
 </details>
@@ -281,7 +281,7 @@ shasum -a 256 ~/Downloads/Stein-0.3.6.zip
 
 ### Check frequency and language
 
-Open Stein and choose **Stein** in the macOS menu bar. A checkmark identifies each current choice. Stein remembers both choices across launches. These submenus are available in the current source build. The 0.3.6 release predates them.
+Open Stein and choose **Stein** in the macOS menu bar. A checkmark identifies each current choice. Stein remembers both choices across launches. Both submenus are available starting in Stein 0.4.0.
 
 - **Stein → Update Check Frequency** defaults to **Daily**. **Weekly** checks on Monday and **Monthly** checks on the first of the month. All three run at 10 AM local time on your Mac. Changing the frequency keeps existing reminders and waits for the next scheduled check.
 - **Stein → Language** offers English, 繁體中文 (Traditional Chinese) and **Follow System** (default). Follow System uses Traditional Chinese when your first preferred language is Chinese and English otherwise. Menus and windows switch immediately. SteinAskPass uses the selected language the next time it starts an authorization.
