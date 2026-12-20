@@ -1,0 +1,47 @@
+name: Notify Homebrew tap
+
+on:
+  workflow_run:
+    workflows: [Stein release notice]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'hawkiyc-research/Stein' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/stein-release.yml' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      ((github.event.workflow_run.event == 'release' &&
+        github.event.workflow_run.display_title == 'Stable Stein release') ||
+       (github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      # No checkout, artifacts or code from the release workflow are consumed.
+      - name: Check the public GitHub App identifier
+        env:
+          CLIENT_ID: ${{ vars.TAP_APP_CLIENT_ID }}
+        run: test -n "$CLIENT_ID"
+      - name: Get a short-lived token for Actions on the tap only
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.TAP_APP_CLIENT_ID }}
+          owner: hawkiyc-research
+          repositories: homebrew-tap
+          permission-actions: write
+      - name: Ask the tap to verify Stein from its own source list
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DRY_RUN: ${{ github.event.workflow_run.event != 'release' }}
+        run: |
+          set -euo pipefail
+          gh workflow run sync-casks.yml --repo hawkiyc-research/homebrew-tap \
+            --ref main -f cask=stein -f dry_run="$DRY_RUN" | tee -a "$GITHUB_STEP_SUMMARY"

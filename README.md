@@ -6,7 +6,7 @@
 
 **[下載 Stein 0.3.6 · Apple 晶片版 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)**　[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest) · [所有版本](https://github.com/hawkiyc-research/Stein/releases)
 
-Stein 是 macOS 的 Homebrew 圖形化更新工具。即使你很少開啟某個 App，Stein 也能在背景替它檢查更新。**你決定長期監控哪些項目，也決定這次要安裝哪些更新。** 例如，你可以追蹤常用的看圖工具，先不追蹤開發專案使用的編譯器。若更新需要連帶變更未監控的相依套件，Stein 會先徵求你的同意。
+Stein 是 macOS 上的通用 Homebrew 更新管理工具，支援 Homebrew 安裝的 App、命令列工具和函式庫。即使你很少開啟某個 App，Stein 也能在背景替它檢查更新。**你決定長期監控哪些項目，也決定這次要安裝哪些更新。** 例如，你可以追蹤常用的看圖工具，先不追蹤開發專案使用的編譯器。若更新需要連帶變更未監控的相依套件，Stein 會先徵求你的同意。
 
 | 主畫面 · 確認權限與監控數量 | 可用更新 · 比較版本並勾選項目 |
 | --- | --- |
@@ -21,6 +21,18 @@ Stein 是 macOS 的 Homebrew 圖形化更新工具。即使你很少開啟某個
 - **系統需求**　發行版 ZIP 適用於搭載 Apple 晶片（M 系列）的 Mac，需 macOS 14 或更新版本。下載檔僅含 arm64 執行檔。
 - **先安裝 [Homebrew](https://brew.sh/)**　若已安裝，可在「終端機」執行 `brew --version` 確認。Stein 先找 `/opt/homebrew/bin/brew`，再找 `/usr/local/bin/brew`，每次只使用第一個找到的安裝位置。
 - **適用範圍**　Stein 會列出該 Homebrew 管理的圖形化 App 和其他 Cask、直接安裝的 Formula（例如命令列工具）及其相依套件。僅透過 App Store、DMG 或其他套件管理工具安裝的項目不在清單內。
+
+#### 透過 Homebrew 安裝
+
+使用 [hawkiyc-research 維護的第三方 Tap](https://github.com/hawkiyc-research/homebrew-tap)，就能用 Homebrew 管理 Stein 本身。執行下列指令後，從「應用程式」開啟 Stein。兩種安裝方式使用相同的發行檔，首次啟動時仍可能看到下方的 macOS 提示。
+
+```sh
+brew install --cask hawkiyc-research/tap/stein
+```
+
+若先前已從 GitHub 安裝相同版本與組建的 Stein，確認來源後，等更新完成並按 ⌘Q 結束 Stein。改用 `brew install --cask --adopt hawkiyc-research/tap/stein` 讓 Homebrew 接管。若提示版本不符，先核對原有副本。
+
+#### 直接下載 ZIP
 
 1. 到[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)的 **Assets** 下載 `Stein-版本號.zip`。若要安裝 0.3.6，可[直接下載 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)。GitHub 自動產生的 `Source code` 壓縮檔供自行編譯使用。
 2. 在 Finder 連按兩下 ZIP，將解壓縮後的整個 `Stein.app` 拖進「應用程式」（`/Applications`）。請保留 App 內附的登入服務與授權工具。若已裝舊版，請先看[更新 Stein 或解除安裝](#更新-stein-或解除安裝)。
@@ -146,9 +158,16 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 ### 更新 Stein 或解除安裝
 
-**更新 Stein 本身**　從[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)下載新 ZIP。等目前的更新批次結束後，按 ⌘Q 完全結束 Stein。解壓縮後用新版取代 `/Applications/Stein.app`，重新開啟並核對監控數量與權限。監控清單和提醒存放在 App 外，更新時請保留。若需備份，可在 Stein 結束後複製 `~/Library/Application Support/Stein/monitoring.json`。
+**透過 Homebrew 安裝的 Stein**　請在監控清單中取消勾選 Stein 本身。等這批更新完成後按 ⌘Q 完全結束 Stein，再執行下列指令，完成後重新開啟。若要移除，請先停用背景活動並結束 Stein，再執行 `brew uninstall --cask hawkiyc-research/tap/stein`。保留設定時請省略 `--zap`。
 
-**解除安裝**　先在「系統設定 → 一般 → 登入項目」關閉 Stein 的背景活動，結束 Stein，再將 `Stein.app` 移到垃圾桶。若要保留重新安裝時的設定，請留下上述資料夾。移除 Stein 不會移除 Homebrew 或其管理的套件。
+```sh
+brew update
+brew upgrade --cask hawkiyc-research/tap/stein
+```
+
+**透過 ZIP 更新**　從[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)下載新 ZIP。等目前的更新批次結束後，按 ⌘Q 完全結束 Stein。解壓縮後用新版取代 `/Applications/Stein.app`，重新開啟並核對監控數量與權限。監控清單和提醒存放在 App 外，更新時請保留。若需備份，可在 Stein 結束後複製 `~/Library/Application Support/Stein/monitoring.json`。
+
+**解除安裝 ZIP 版本**　先在「系統設定 → 一般 → 登入項目」關閉 Stein 的背景活動，結束 Stein，再將 `Stein.app` 移到垃圾桶。若要保留重新安裝時的設定，請留下上述資料夾。移除 Stein 不會移除 Homebrew 或其管理的套件。
 
 ### 從原始碼建置
 
@@ -194,7 +213,7 @@ STEIN_LOCAL_CHECK=1 swift test
 
 **[Download Stein 0.3.6 · Apple silicon ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip)** · [Latest release](https://github.com/hawkiyc-research/Stein/releases/latest) · [All releases](https://github.com/hawkiyc-research/Stein/releases)
 
-Stein is a graphical Homebrew updater for macOS. It checks for updates in the background even when the apps you track are closed. **Choose what to monitor, then decide what to install each time.** You can keep an image viewer up to date while leaving a compiler off your watch list. If an upgrade needs to change an unmonitored dependency, Stein asks first.
+Stein is a universal update manager for Homebrew-installed apps, command-line tools and libraries on macOS. It checks for updates in the background even when the apps you track are closed. **Choose what to monitor, then decide what to install each time.** You can keep an image viewer up to date while leaving a compiler off your watch list. If an upgrade needs to change an unmonitored dependency, Stein asks first.
 
 | Home · Check permissions and monitoring status | Available updates · Compare versions and select items |
 | --- | --- |
@@ -209,6 +228,18 @@ These previews show Stein 0.3.6 with sample data. Click an image to enlarge it.
 - **Requirements** — The release ZIP is built for Macs with Apple silicon (M series) running macOS 14 or later. The binaries are arm64 only.
 - **Install [Homebrew](https://brew.sh/) first.** If you already have Homebrew, run `brew --version` in Terminal to confirm. Stein looks for `/opt/homebrew/bin/brew` first, then `/usr/local/bin/brew`. It uses the first installation it finds.
 - **Supported items** — Stein lists that Homebrew installation’s apps and other casks, requested formulae such as command-line tools, and their dependencies. Apps installed exclusively through the App Store, a DMG or another package manager are outside its scope.
+
+#### Install with Homebrew
+
+Use the [third-party tap maintained by hawkiyc-research](https://github.com/hawkiyc-research/homebrew-tap) to manage Stein itself through Homebrew. Run the command below and open Stein from Applications. Both installation methods use the same release archive. See the macOS first-launch note below.
+
+```sh
+brew install --cask hawkiyc-research/tap/stein
+```
+
+If you installed the same version and build from GitHub, check its origin, wait for updates to finish and quit Stein with ⌘Q. Use `brew install --cask --adopt hawkiyc-research/tap/stein` instead to adopt that copy. If Homebrew reports a mismatch, check the existing installation before proceeding.
+
+#### Download the ZIP directly
 
 1. Open the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest) and choose `Stein-<version>.zip` under **Assets**, or [download the 0.3.6 ZIP directly](https://github.com/hawkiyc-research/Stein/releases/download/v0.3.6/Stein-0.3.6.zip). GitHub’s `Source code` archives are for building the app yourself.
 2. Double-click the ZIP in Finder and drag the entire `Stein.app` bundle to Applications (`/Applications`). Keep the login agent and authorization helper inside the bundle. If you already have Stein, follow [Updating or removing Stein](#updating-or-removing-stein).
@@ -334,9 +365,16 @@ If the problem persists, open a [GitHub issue](https://github.com/hawkiyc-resear
 
 ### Updating or removing Stein
 
-**Updating Stein itself** — Download the ZIP from the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest). Wait for the current batch to finish and quit Stein with ⌘Q. Extract the ZIP, replace `/Applications/Stein.app` and reopen it. Check your monitoring count and both permissions. Keep the settings file outside the app intact. To back up the monitoring list and reminders, copy `~/Library/Application Support/Stein/monitoring.json` while Stein is closed.
+**Homebrew installations** — Leave Stein unchecked in its own monitoring list. Wait for the batch to finish, quit Stein with ⌘Q, run the commands below and reopen Stein. To remove it, disable background activity, quit Stein and run `brew uninstall --cask hawkiyc-research/tap/stein`. Omit `--zap` to keep your settings.
 
-**Removing Stein** — Disable Stein’s background activity in System Settings → General → Login Items, quit Stein and move `Stein.app` to the Trash. Keep the settings folder if you want to reuse it after reinstalling. Homebrew and the software it manages remain installed.
+```sh
+brew update
+brew upgrade --cask hawkiyc-research/tap/stein
+```
+
+**Updating a ZIP installation** — Download the ZIP from the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest). Wait for the current batch to finish and quit Stein with ⌘Q. Extract the ZIP, replace `/Applications/Stein.app` and reopen it. Check your monitoring count and both permissions. Keep the settings file outside the app intact. To back up the monitoring list and reminders, copy `~/Library/Application Support/Stein/monitoring.json` while Stein is closed.
+
+**Removing a ZIP installation** — Disable Stein’s background activity in System Settings → General → Login Items, quit Stein and move `Stein.app` to the Trash. Keep the settings folder if you want to reuse it after reinstalling. Homebrew and the software it manages remain installed.
 
 ### Build from source
 
