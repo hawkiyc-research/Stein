@@ -49,9 +49,10 @@ public enum AskPass {
     public static let session = "HOMEBREW_STEIN_ASKPASS_SESSION"
     public static let parent = "HOMEBREW_STEIN_ASKPASS_PARENT"
     public static let package = "HOMEBREW_STEIN_ASKPASS_ITEM"
+    public static let language = "HOMEBREW_STEIN_ASKPASS_LANGUAGE"
     public static let identifier = "app.stein.Stein.askpass"
     // Strip stale variables from both generations before starting any brew command.
-    public static let keys = [session,parent,package,"SUDO_ASKPASS",
+    public static let keys = [session,parent,package,language,"SUDO_ASKPASS",
                               "STEIN_ASKPASS_SESSION","STEIN_ASKPASS_PARENT","STEIN_ASKPASS_ITEM"]
 
     public static func path(of pid: pid_t) -> String? {

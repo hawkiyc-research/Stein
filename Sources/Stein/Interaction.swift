@@ -42,21 +42,42 @@ import OSLog
     }
 }
 
+struct PromptText {
+    let title, message, detail, negative, positive: String
+}
+
 @MainActor final class PromptWindow: NSObject, NSWindowDelegate {
     let window: NSWindow
     var finish: ((Bool) -> Void)?
-    init(title: String, message: String, detail: String, negative: String, positive: String, offset: Int) {
-        window = SteinWindow.make(size:CGSize(width:585,height:detail.count > 115 ? 418 : 337))
+    private let text: () -> PromptText
+
+    init(offset: Int, text: @escaping () -> PromptText) {
+        self.text = text
+        let initial = text()
+        window = SteinWindow.make(size:CGSize(width:585,height:initial.detail.count > 115 ? 418 : 337))
         super.init()
         window.level = .floating
         window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
         window.delegate = self
-        window.contentView = NSHostingView(rootView: PromptView(title:title, message:message, detail:detail,
-            negative:negative,positive:positive,reply:{ [weak self] in self?.resolve($0) }))
+        render(initial)
         window.center()
         let shift = CGFloat(offset % 5) * 20
         window.setFrameOrigin(NSPoint(x:window.frame.minX + shift, y:window.frame.minY - shift))
     }
+    // Translate the existing question without creating another window or answering it.
+    func refreshLanguage() { render(text()) }
+
+    private func render(_ copy: PromptText) {
+        let content = PromptView(title: copy.title, message: copy.message, detail: copy.detail,
+                                 negative: copy.negative, positive: copy.positive,
+                                 reply: { [weak self] in self?.resolve($0) })
+        if let view = window.contentView as? NSHostingView<PromptView> {
+            view.rootView = content
+        } else {
+            window.contentView = NSHostingView(rootView: content)
+        }
+    }
+
     func resolve(_ choice: Bool) {
         guard let finish else { return }
         self.finish = nil
@@ -176,16 +197,13 @@ enum ProcessTable {
 @MainActor private final class LaunchWatch { var changed = false }
 
 @MainActor extension Controller: Interaction {
-    func ask(title: String, message: String, detail: String, negative: String, positive: String) async -> Bool {
+    func ask(_ text: @escaping () -> PromptText) async -> Bool {
         await withCheckedContinuation { answer in
-            enqueue(title:title, message:message, detail:detail, negative:negative, positive:positive) {
-                answer.resume(returning:$0)
-            }
+            enqueue(text) { answer.resume(returning:$0) }
         }
     }
-    @discardableResult private func enqueue(title: String, message: String, detail: String, negative: String,
-                         positive: String, reply: @escaping (Bool) -> Void) -> PromptWindow {
-        let prompt = PromptWindow(title:title,message:message,detail:detail,negative:negative,positive:positive,offset:prompts.count)
+    @discardableResult private func enqueue(_ text: @escaping () -> PromptText, reply: @escaping (Bool) -> Void) -> PromptWindow {
+        let prompt = PromptWindow(offset:prompts.count, text:text)
         prompts.append(prompt)
         prompt.finish = { [weak self, weak prompt] value in
             self?.prompts.removeAll { $0 === prompt }
@@ -201,13 +219,15 @@ enum ProcessTable {
     }
     func allow(_ dependency: Update, for roots: [Update]) async -> Bool {
         let dep = dependency.item
-        let versions = (dep.version.isEmpty ? tr("尚未安裝","Not installed") : dep.version) + " → " +
-            (dependency.target.isEmpty ? tr("新安裝","New installation") : dependency.target)
         let list = roots.map(\.item.name).joined(separator:", ")
-        return await ask(title:tr("未監控的相依套件","Unmonitored dependency"),
-            message:"\(dep.name)   \(versions)",
-            detail:tr("更新 \(list) 需要一併更新 \(dep.name)。\n同意僅限本次。略過後，將在下一版本時提醒。","Updating \(list) also requires \(dep.name).\nApproval applies only to this batch. Skipping defers until a new version."),
-            negative:tr("略過此更新","Skip Update"), positive:tr("同意升級","Allow Upgrade"))
+        return await ask {
+            let versions = (dep.version.isEmpty ? tr("尚未安裝","Not installed") : dep.version) + " → " +
+                (dependency.target.isEmpty ? tr("新安裝","New installation") : dependency.target)
+            return PromptText(title:tr("未監控的相依套件","Unmonitored dependency"),
+                message:"\(dep.name)   \(versions)",
+                detail:tr("更新 \(list) 需要一併更新 \(dep.name)。\n同意僅限本次。略過後，將在下一版本時提醒。","Updating \(list) also requires \(dep.name).\nApproval applies only to this batch. Skipping defers until a new version."),
+                negative:tr("略過此更新","Skip Update"), positive:tr("同意升級","Allow Upgrade"))
+        }
     }
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice] {
         var answers = [String: ExitChoice]()
@@ -227,11 +247,13 @@ enum ProcessTable {
                 var windows = [String: PromptWindow]()
                 for item in slice {
                     guard let original = approved[item.id] else { continue }
-                    windows[item.id] = enqueue(title:tr("程式正在執行","App in use"),
-                        message:tr("要關閉 \(item.name) 嗎？","Quit \(item.name)?"),
-                        detail: quitMessage(item, approved:original),
-                        negative:tr("稍後提醒","Remind Me Later"),
-                        positive:original.hasTargets ? tr("關閉 App","Quit App") : tr("重新檢查","Check Again")) { answer in
+                    windows[item.id] = enqueue {
+                        PromptText(title:tr("程式正在執行","App in use"),
+                            message:tr("要關閉 \(item.name) 嗎？","Quit \(item.name)?"),
+                            detail: Self.quitMessage(item, approved:original),
+                            negative:tr("稍後提醒","Remind Me Later"),
+                            positive:original.hasTargets ? tr("關閉 App","Quit App") : tr("重新檢查","Check Again"))
+                    } reply: { answer in
                         windows[item.id] = nil
                         pending[item.id] = answer ? .quit(original) : .later
                         if windows.isEmpty {
@@ -330,7 +352,7 @@ enum ProcessTable {
         return result
     }
 
-    func quitMessage(_ item: Item, approved: QuitApproval) -> String {
+    static func quitMessage(_ item: Item, approved: QuitApproval) -> String {
         guard approved.hasTargets else {
             return tr("只偵測到背景程序。請自行正常結束後再繼續，Stein 不會強制停止或重跑命令。",
                       "Only background processes were found. Stop them normally before continuing. Stein never kills them or replays commands.")

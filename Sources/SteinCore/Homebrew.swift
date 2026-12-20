@@ -43,6 +43,7 @@ struct UpgradeAuthorization {
         env[AskPass.session] = signal.id.uuidString
         env[AskPass.parent] = String(getpid())
         env[AskPass.package] = name
+        env[AskPass.language] = Language.isChinese ? "zh-Hant" : "en"
         return Self(signal:signal)
     }
 

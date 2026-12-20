@@ -45,7 +45,7 @@ final class WindowSessionTests: XCTestCase {
         defer { controller.hide() }
         let first = try XCTUnwrap(controller.main)
         func ask() async -> Bool {
-            await controller.ask(title:"Window test",message:"Test only",detail:"",negative:"Cancel",positive:"OK")
+            await controller.ask { PromptText(title:"Window test",message:"Test only",detail:"",negative:"Cancel",positive:"OK") }
         }
         let task = Task { @MainActor in await ask() }
         await Task.yield()

@@ -253,7 +253,8 @@ import SteinAuthorization
         }
         signal(SIGPIPE,SIG_IGN)
         let app = NSApplication.shared
-        let chinese = Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true
+        let chinese = env[AskPass.language].map { $0 == "zh-Hant" }
+            ?? (Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true)
         guard let windows = PromptChannel(channel.id),
               app.activationPolicy() == .regular || app.setActivationPolicy(.regular) else {
             channel.stop(.unavailable)

@@ -55,6 +55,7 @@ struct SteinView: View {
             HStack(spacing:12) { buttons }.padding(.horizontal,18).frame(height:73)
         }
         .background(LinearGradient(colors:[.pine,.shade],startPoint:.topLeading,endPoint:.bottomTrailing))
+        .environment(\.locale, Locale(identifier: model.usesChinese ? "zh-Hant" : "en"))
         .ignoresSafeArea()
         .task(id:screen) {
             guard screen == .reminder else { return }
@@ -70,6 +71,7 @@ struct SteinView: View {
         case .home:
             PermissionPanel(status:permissions.status, count:model.preferences.monitored?.count ?? 0,
                 openManagement:permissions.openManagement, openLogin:permissions.openLogin)
+                .id(model.usesChinese)
         case .paused:
             VStack(spacing:10) {
                 Label(tr("未選取任何 Homebrew 項目","No Homebrew items selected"),systemImage:"pause.circle.fill")

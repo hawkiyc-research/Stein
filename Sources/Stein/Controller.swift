@@ -40,7 +40,9 @@ enum Screen: Equatable {
     private(set) var main: NSWindow?
     var prompts: [PromptWindow] = []
     private var timer: Timer?
-    private var checks = CheckSchedule()
+    private let menuDefaults: UserDefaults
+    private(set) var checks: CheckSchedule
+    @Published private(set) var usesChinese = Language.isChinese
     private var sleeping = false
     private var inFlight = false
     private var manual = false
@@ -52,7 +54,10 @@ enum Screen: Equatable {
     private var loadingPicker = false
     var duringSetup: Bool { !preferences.configured }
 
-    init(permissions: PermissionMonitor? = nil, store: PreferenceFile? = nil) {
+    init(permissions: PermissionMonitor? = nil, store: PreferenceFile? = nil, defaults: UserDefaults = .standard) {
+        menuDefaults = defaults
+        let stored = defaults.string(forKey: Self.frequencyKey) ?? ""
+        checks = CheckSchedule(frequency: CheckFrequency(rawValue: stored) ?? .daily)
         self.permissions = permissions ?? .bundled()
         self.store = store ?? PreferenceFile(url:FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
             .appendingPathComponent("Stein/monitoring.json"))
@@ -67,6 +72,10 @@ enum Screen: Equatable {
         }
         #endif
         configureMenu()
+        let notifications = NotificationCenter.default
+        notifications.addObserver(self, selector: #selector(clockChanged(_:)), name: .NSSystemTimeZoneDidChange, object: nil)
+        notifications.addObserver(self, selector: #selector(clockChanged(_:)), name: .NSSystemClockDidChange, object: nil)
+        notifications.addObserver(self, selector: #selector(localeChanged), name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
@@ -77,18 +86,6 @@ enum Screen: Equatable {
         if duringSetup { picker() }
         else if CommandLine.arguments.contains("--background") { beginCheck(foreground: false) }
         else { present(.home) }
-    }
-    private func configureMenu() {
-        let menu = NSMenu()
-        let holder = NSMenuItem()
-        menu.addItem(holder)
-        let app = NSMenu()
-        app.addItem(withTitle: tr("關於 Stein","About Stein"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        app.addItem(.separator())
-        app.addItem(withTitle: tr("關閉視窗", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        app.addItem(withTitle: tr("結束 Stein","Quit Stein"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        holder.submenu = app
-        NSApp.mainMenu = menu
     }
     private func loadSettings() {
         do { preferences = try store.load(); loadingError = false }
@@ -219,8 +216,18 @@ enum Screen: Equatable {
     @objc private func wake() {
         sleeping = false
         resumeMonitoring()
-        if inFlight || screen != .idle { needsWake = true; return }
+        guard preferences.enabled, !loadingError else { return }
+        if inFlight || updating || screen != .idle { needsWake = true; return }
         beginCheck(foreground: false)
+    }
+    @objc nonisolated private func clockChanged(_ note: Notification) {
+        let newZone = note.name == .NSSystemTimeZoneDidChange
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            // Preserve an overdue check after a forward clock correction.
+            if newZone || !checks.isDue() { checks.reschedule(checks.frequency) }
+            schedule()
+        }
     }
     private func schedule() {
         timer?.invalidate()
@@ -229,9 +236,11 @@ enum Screen: Equatable {
         #endif
         guard !sleeping, !inFlight, !updating, screen == .idle, preferences.enabled, !loadingError else { return }
         let tick = checks.next(deadlines: preferences.deadlines, wake: needsWake)
-        needsWake = false
-        let t = Timer(fire: max(tick, Date().addingTimeInterval(1)), interval: 0, repeats: false) { [weak self] _ in
-            Task { @MainActor in self?.beginCheck(foreground: false) }
+        let t = Timer(fire: max(tick, Date().addingTimeInterval(1)), interval: 0, repeats: false) { [weak self] fired in
+            MainActor.assumeIsolated {
+                guard let self, self.timer === fired else { return }
+                self.beginCheck(foreground: false)
+            }
         }
         timer = t
         RunLoop.main.add(t, forMode: .common)
@@ -293,6 +302,7 @@ enum Screen: Equatable {
         guard preferences.enabled, !updating, !sleeping, !inFlight,
               foreground ? permissions.canProceed : screen == .idle else { return }
         timer?.invalidate()
+        needsWake = false
         inFlight = true
         manual = foreground; abortView = false
         warning = ""
@@ -308,9 +318,11 @@ enum Screen: Equatable {
                 for (index, item) in additions.enumerated() {
                     if abortView || sleeping { return }
                     let status = additions.count > 1 ? " · \(index + 1) / \(additions.count)" : ""
-                    let monitor = await ask(title: tr("偵測到新安裝的項目","New installation") + status,
-                        message: tr("是否要監控 \(item.name)？","Monitor \(item.name)?"),
-                        detail: item.argument + "   ·   " + item.version, negative: tr("不監控","Don’t Monitor"), positive: tr("監控","Monitor"))
+                    let monitor = await ask {
+                        PromptText(title: tr("偵測到新安裝的項目","New installation") + status,
+                            message: tr("是否要監控 \(item.name)？","Monitor \(item.name)?"),
+                            detail: item.argument + "   ·   " + item.version, negative: tr("不監控","Don’t Monitor"), positive: tr("監控","Monitor"))
+                    }
                     var edited = preferences
                     edited.record(item, monitor: monitor)
                     guard save(edited) else { return }
@@ -419,4 +431,69 @@ enum Screen: Equatable {
         PreviewRunner.run(self)
     }
     #endif
+}
+
+// Keep app-wide choices independent of in-flight inventory and reminder writes.
+extension Controller {
+    private static let frequencyKey = "checkFrequency"
+    private static let languageKey = "interfaceLanguage"
+
+    private var language: Language {
+        Language(rawValue: menuDefaults.string(forKey: Self.languageKey) ?? "") ?? .system
+    }
+
+    @objc nonisolated private func localeChanged() {
+        Task { @MainActor [weak self] in
+            guard let self, self.language == .system else { return }
+            self.configureMenu()
+        }
+    }
+
+    func configureMenu() {
+        language.apply()
+        usesChinese = Language.isChinese
+        for prompt in prompts { prompt.refreshLanguage() }
+        let menu = NSMenu()
+        let holder = menu.addItem(withTitle: "Stein", action: nil, keyEquivalent: "")
+        let app = NSMenu(title: "Stein")
+        holder.submenu = app
+        app.addItem(withTitle: tr("關於 Stein","About Stein"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+
+        func choices(_ title: String, _ options: [(String, String)], selected: String, action: Selector) {
+            let submenu = NSMenu(title: title)
+            for (value, label) in options {
+                let item = submenu.addItem(withTitle: label, action: action, keyEquivalent: "")
+                item.target = self
+                item.representedObject = value
+                item.state = value == selected ? .on : .off
+            }
+            app.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
+        }
+
+        choices(tr("檢查更新頻率", "Update Check Frequency"), CheckFrequency.allCases.map { ($0.rawValue, $0.title) },
+                selected: checks.frequency.rawValue, action: #selector(selectFrequency(_:)))
+        choices(tr("語言", "Language"), Language.allCases.map { ($0.rawValue, $0.title) },
+                selected: language.rawValue, action: #selector(selectLanguage(_:)))
+        app.addItem(.separator())
+        app.addItem(withTitle: tr("關閉視窗", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: tr("結束 Stein","Quit Stein"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        NSApp.mainMenu = menu
+    }
+
+    @objc private func selectFrequency(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let value = CheckFrequency(rawValue: raw),
+              value != checks.frequency else { return }
+        menuDefaults.set(value.rawValue, forKey: Self.frequencyKey)
+        checks.reschedule(value)
+        for item in sender.menu?.items ?? [] { item.state = item === sender ? .on : .off }
+        schedule()
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let value = Language(rawValue: raw),
+              value != language else { return }
+        menuDefaults.set(value.rawValue, forKey: Self.languageKey)
+        configureMenu()
+    }
 }

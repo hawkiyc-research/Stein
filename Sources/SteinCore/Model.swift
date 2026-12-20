@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public enum Kind: String, Codable, CaseIterable, Sendable {
     case formula, cask
@@ -62,41 +63,46 @@ public struct SteinError: LocalizedError, Sendable {
     public var errorDescription: String? { message }
 }
 
-public enum Language {
+public enum Language: String, CaseIterable, Sendable {
+    case english, traditionalChinese, system
+
+    public var title: String {
+        switch self {
+        case .english: return "English"
+        case .traditionalChinese: return "繁體中文"
+        case .system: return tr("跟隨系統", "Follow System")
+        }
+    }
+
     public static func chinese(_ preferred: String) -> Bool {
         preferred.split(whereSeparator: { $0 == "-" || $0 == "_" }).first?.lowercased() == "zh"
     }
-    public static let isChinese = chinese(Locale.preferredLanguages.first ?? "en")
+
+    public func usesChinese(preferred: String) -> Bool {
+        switch self {
+        case .english: return false
+        case .traditionalChinese: return true
+        case .system: return Self.chinese(preferred)
+        }
+    }
+
+    // Both AppKit and background Homebrew tasks produce localized messages.
+    private static let active = OSAllocatedUnfairLock(initialState: chinese(Locale.preferredLanguages.first ?? "en"))
+    public static var isChinese: Bool { active.withLock { $0 } }
+
+    public func apply() {
+        let chinese = usesChinese(preferred: Locale.preferredLanguages.first ?? "en")
+        Self.active.withLock { $0 = chinese }
+    }
 }
 
 public func tr(_ zh: String, _ en: String) -> String { Language.isChinese ? zh : en }
 
 public enum Policy {
-    public static let interval: TimeInterval = 6 * 3600
     public static let day: TimeInterval = 24 * 3600
     public static let quitTimeout: TimeInterval = 90
     public static let quitTimeoutText = String(Int(quitTimeout))
     public static let retryDelay: TimeInterval = 15 * 60
-}
-
-// A failed source gets one early retry. Past-due reminders must never busy-loop,
-// and a future reminder still has precedence over the regular polling interval.
-public struct CheckSchedule: Sendable {
-    private var regular = Date.distantPast
-    private var lastFailure: Date?
-    private var didRetry = false
-    public init() {}
-    public mutating func completed(at now: Date = Date(), failed: Bool) {
-        let retry = failed && !didRetry
-        regular = now.addingTimeInterval(retry ? Policy.retryDelay : Policy.interval)
-        lastFailure = failed ? now : nil
-        didRetry = retry
-    }
-    public func next(deadlines: [String: Date], wake: Bool, now: Date = Date()) -> Date {
-        if wake { return now }
-        let eligible = deadlines.values.filter { $0 > (lastFailure ?? .distantPast) }
-        return max(now, min(regular, eligible.min() ?? .distantFuture))
-    }
 }
 
 public enum Reminder: Int, CaseIterable, Sendable {

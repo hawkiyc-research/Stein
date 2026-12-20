@@ -228,7 +228,7 @@ final class SessionTests: XCTestCase {
             let after = await controller.approvals(for:[item])
             let group = try XCTUnwrap(after[item.id])
             XCTAssertEqual(group.owners.count,2)
-            let message = controller.quitMessage(item,approved:group)
+            let message = Controller.quitMessage(item,approved:group)
             XCTAssertTrue(message.contains("2"))
             XCTAssertTrue(message.contains(tr("90 秒","90 seconds")))
             XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])

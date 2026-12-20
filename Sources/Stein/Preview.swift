@@ -54,7 +54,7 @@ import SteinCore
                 guard model.screen == .idle, NSApp.activationPolicy() == .accessory,
                       let due = model.preferences.nextDeadline, abs(due.timeIntervalSince(now)-Policy.day) < 5
                 else { throw SteinError("Default close reminder or activation policy") }
-                let ask = Task { await model.ask(title:"Stein",message:"Test",detail:"",negative:"No",positive:"Yes") }
+                let ask = Task { await model.ask { PromptText(title:"Stein",message:"Test",detail:"",negative:"No",positive:"Yes") } }
                 try await waitForPrompts(1,in:model)
                 guard let last = model.prompts.last else { throw SteinError("Missing prompt") }
                 last.window.performClose(nil)
@@ -74,9 +74,11 @@ import SteinCore
                 let group = QuitApproval(owners:Set([Int32(1),2].map {
                     AppInstance(pid:$0,started:now,path:"/Applications/abc.app",identifier:"abc",executable:"abc")
                 }))
-                let prompt = PromptWindow(title:tr("程式正在執行","App in use"),message:tr("要關閉 abc 嗎？","Quit abc?"),
-                    detail:model.quitMessage(list[0].item,approved:group),negative:tr("稍後提醒","Remind Me Later"),
-                    positive:tr("關閉 App","Quit App"),offset:0)
+                let prompt = PromptWindow(offset:0) {
+                    PromptText(title:tr("程式正在執行","App in use"),message:tr("要關閉 abc 嗎？","Quit abc?"),
+                        detail:Controller.quitMessage(list[0].item,approved:group),negative:tr("稍後提醒","Remind Me Later"),
+                        positive:tr("關閉 App","Quit App"))
+                }
                 if let content = prompt.window.contentView {
                     prompt.window.orderFrontRegardless()
                     try await Task.sleep(for:.milliseconds(200))

@@ -246,18 +246,20 @@ final class HomebrewTests: XCTestCase {
 
     func testRegularChecksWakeAndRetryKeepOriginalDeadline() {
         let start = Date(timeIntervalSince1970:100)
-        var schedule = CheckSchedule()
-        schedule.completed(at:start,failed:false)
-        XCTAssertEqual(schedule.next(deadlines:[:],wake:false,now:start),start.addingTimeInterval(21600))
+        let zone = TimeZone(secondsFromGMT:0)!
+        var schedule = CheckSchedule(now:start, in:zone)
+        schedule.completed(at:start,failed:false,in:zone)
+        let ten = Date(timeIntervalSince1970:36000)
+        XCTAssertEqual(schedule.next(deadlines:[:],wake:false,now:start),ten)
         let due = start.addingTimeInterval(3600)
         let reminder = [foo.id:due]
         let wake = start.addingTimeInterval(3000)
         XCTAssertEqual(schedule.next(deadlines:reminder,wake:true,now:wake),wake)
-        schedule.completed(at:wake,failed:true)
+        schedule.completed(at:wake,failed:true,in:zone)
         XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:wake),due)
-        schedule.completed(at:due,failed:true)
-        XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),due.addingTimeInterval(21600))
-        schedule.completed(at:due,failed:false)
+        schedule.completed(at:due,failed:true,in:zone)
+        XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),ten)
+        schedule.completed(at:due,failed:false,in:zone)
         XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),due)
         XCTAssertEqual(Policy.quitTimeout,90)
     }

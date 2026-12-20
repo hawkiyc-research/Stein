@@ -8,7 +8,7 @@ final class AuthorizationTests: XCTestCase {
 
     func testOnlyInteractiveUpgradesReceiveTheValidatedHelper() throws {
         let inherited = ["SUDO_ASKPASS":"/unrelated",AskPass.package:"other",AskPass.session:"stale",
-                         AskPass.parent:"1","STEIN_ASKPASS_SESSION":"old","STEIN_ASKPASS_PARENT":"1",
+                         AskPass.parent:"1",AskPass.language:"stale","STEIN_ASKPASS_SESSION":"old","STEIN_ASKPASS_PARENT":"1",
                          "STEIN_ASKPASS_ITEM":"old"]
         for readOnly in [["update"],["outdated","--json=v2"],["upgrade","--dry-run","--cask","fuse-t"],
                          ["info","fuse-t"],["upgrade","--cask","--debug"],["upgrade","--cask","bad\nname"]] {
@@ -27,7 +27,8 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertEqual(env["SUDO_ASKPASS"],tool)
         XCTAssertEqual(env[AskPass.package],"fuse-t")
         XCTAssertEqual(env[AskPass.parent],String(getpid()))
-        XCTAssertEqual(env.count,4)
+        XCTAssertEqual(env[AskPass.language],Language.isChinese ? "zh-Hant" : "en")
+        XCTAssertEqual(env.count,5)
         XCTAssertNoThrow(try job.finish())
     }
 
@@ -39,6 +40,7 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertEqual(forwarded["SUDO_ASKPASS"],tool)
         XCTAssertEqual(forwarded[AskPass.parent],String(getpid()))
         XCTAssertEqual(forwarded[AskPass.package],"fuse-t")
+        XCTAssertEqual(forwarded[AskPass.language],Language.isChinese ? "zh-Hant" : "en")
         let session = try XCTUnwrap(forwarded[AskPass.session])
         let channel = try XCTUnwrap(AuthorizationSignal.attach(session))
         channel.stop(.cancelled)
@@ -55,7 +57,7 @@ final class AuthorizationTests: XCTestCase {
         let job = try XCTUnwrap(UpgradeAuthorization.configure(&env,args:args,validatedTool:"/usr/bin/false"))
         // Run only a read-only metadata check. No cask, privileged command or prompt is involved.
         env["HOMEBREW_NO_SUDO"] = "1"
-        let keys = ["SUDO_ASKPASS",AskPass.session,AskPass.parent,AskPass.package]
+        let keys = ["SUDO_ASKPASS",AskPass.session,AskPass.parent,AskPass.package,AskPass.language]
         let task = Process()
         task.executableURL = prefix.appendingPathComponent("bin/brew")
         task.currentDirectoryURL = prefix

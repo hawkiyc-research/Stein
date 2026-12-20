@@ -1,6 +1,6 @@
 # Stein · 產品需求與驗收規格
 
-**2026-12-19 · 0.3.6**
+**2026-12-20 · 開發版 / Development build**
 
 本文件列出程式的行為與驗收情境。實際的安裝方式、測試與限制請見 [README](../README.md)。英文版接在中文版之後。
 
@@ -76,9 +76,11 @@
 
 | 情境 | 可觀察的行為 |
 | --- | --- |
-| 語言 | 跟隨 macOS 主要語言。中文使用繁體中文，英文及其他語言使用英文。沒有語言選單。 |
+| 檢查更新頻率 | 在「Stein → 檢查更新頻率」直接選「每天」（預設）、「每週」或「每月」。僅顯示頻率名稱及勾號。依 Mac 當地時間每天、每週一或每月 1 日上午 10 點檢查。變更時保留已有的提醒與重試。 |
+| 語言 | 在「Stein → 語言」直接選 English、繁體中文或「跟隨系統」（預設）。系統首選中文時使用繁體中文，其他語言使用英文。切換時保留目前視窗、勾選項目及未回答的問題。下次啟動的 SteinAskPass 沿用選定語言。 |
+| 偏好保存 | 兩項選擇均跨啟動保存。主畫面維持原樣，不另開設定頁面。 |
 | 背景 | 在「系統設定」的背景活動清單可辨認 Stein。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
-| 開機與喚醒 | 遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
+| 開機與喚醒 | 監控中每次登入和喚醒都補查一次。遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
 | 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列顯示名稱與最新版本，可由 Stein 升級的項目提供勾選框。「全選」略過需要手動更新的項目。左下「全選」「全不選」，右下「取消」「更新」。 |
 | 「更新」按鈕 | 沒有勾選任何項目時，「更新」立即反灰且不能送出。按「全不選」或手動取消最後一項勾選都適用。重新勾選至少一項才恢復可按。僅取消勾選不會關閉視窗或開啟提醒。 |
 | 取消 | 「取消」在零項勾選時仍可按。按「取消」或選擇視窗的紅色關閉鈕會關閉清單，再開提醒視窗。 |
@@ -172,7 +174,7 @@
 | 前景檢查無更新，在結果視窗按「確定」 | 退回背景、隱藏 Dock 圖示。相同結果在背景檢查時不彈窗 |
 | 在「選擇更新」按「取消」或紅色關閉鈕，跳過全部 | 完成提醒選擇或關閉提醒視窗後回背景，Dock 圖示消失，原監控清單不變 |
 | 需要 sudo 的更新 | 完整封裝可勾選。實際升級需要授權時，由 sudo 開啟獨立視窗。無工具時顯示手動指令 |
-| Homebrew 啟動時篩選環境變數 | 實際升級用的授權工具路徑、單次工作階段識別碼、Stein 程序編號及項目名稱均須保留。背景檢查與預覽不傳遞這些欄位。 |
+| Homebrew 啟動時篩選環境變數 | 實際升級用的授權工具路徑、單次工作階段識別碼、Stein 程序編號、項目名稱和介面語言代碼均須保留。背景檢查與預覽不傳遞這些欄位。 |
 | 取消授權 | 24 小時後提醒該項。重新讀取安裝紀錄，已變動的相依套件重新驗證，不承諾回滾 |
 | 同時執行兩個相同 App 的實例 | 確認一次，正常結束兩個實例後更新。整批結束後只重開一次 |
 | 主程式已關閉但 abc_helper_1.app 拒絕退出 | 標示主程式已退出並列出仍在執行的名稱及 PID。保護受影響的共用套件 |
@@ -189,7 +191,7 @@
 
 ### 5. 檢查方式與執行限制
 
-**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，清醒期間每 6 小時檢查一次，登入及實際喚醒加查，提醒到期獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」才查。若同時觸發，合併成一次查詢。
+**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，依選定的當地日曆排程檢查，登入及實際喚醒加查，提醒到期獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」才查。若同時觸發，合併成一次查詢。
 
 **取得並判斷版本。** 先讀取已儲存的監控設定。空清單直接結束，不呼叫 Homebrew。非空時先完成本機盤點及新項目詢問。若已無有效目標，同樣停止，不把空參數傳給 Homebrew。有目標才用 [Homebrew CLI](https://docs.brew.sh/Manpage) 刷新來源，搭配[安裝資訊](https://docs.brew.sh/Querying-Brew)與指定目標的 `brew outdated --json=v2` 判斷版本。只對已監控的 Cask 使用必要的 `--greedy` 檢查，只對已監控的 HEAD 安裝查上游提交。Homebrew 共用套件來源資料，刷新來源可能取得整個 Tap 的資訊。以安裝位置、套件種類、Tap 和完整套件名稱識別項目，避免同名混淆。以 Homebrew 的版本判斷為準，保留 build 與修訂版本。檢查階段的 `brew update` 可能更新 Homebrew 本身及執行必要遷移。套件升級使用選定的明確目標，不執行無參數的全量升級。
 
@@ -215,7 +217,7 @@
 3. 在隔離環境驗證相依升級授權與拒絕後的提醒、共用相依的兩種延後情境、間接相依、正常退出、存檔逾時、遲到的退出通知、背景服務、部分失敗、重試與升級後核對。
 4. 驗證登入、喚醒、睡眠、時區變更、斷網、系統停用背景權限及同時操作 Homebrew。確認正式安裝後可在「系統設定」辨認背景程式，真實套件升級由使用者按下「更新」啟動。
 
-**時間設定**為清醒期間每 6 小時例行檢查一次，每個 App 的正常關閉流程最多等待 90 秒。
+**時間設定**採用 Mac 當地時間，跨時區或夏令時間仍為上午 10 點。每個 App 的正常關閉流程最多等待 90 秒。
 
 ---
 
@@ -291,9 +293,11 @@ The standalone helper verifies its caller and output channel. Display the target
 
 | Situation | Observable behavior |
 | --- | --- |
-| Language | Follow the primary macOS language. Use Traditional Chinese for Chinese and English for all other languages. Provide no separate language setting. |
+| Update Check Frequency | Select Daily (default), Weekly or Monthly in Stein → Update Check Frequency. Show only names and a checkmark. Check at 10 AM local time every day, every Monday or on the first day of each month. Preserve pending reminders and retries when changing frequency. |
+| Language | Select English, 繁體中文 (Traditional Chinese) or Follow System (default) in Stein → Language. Follow System uses Traditional Chinese for Chinese and English for every other primary language. Switching preserves the current window, selection and pending questions. The next SteinAskPass invocation uses the selected language. |
+| Saved choices | Persist both choices across launches. Keep the home window unchanged and use the app menu directly without a separate settings window. |
 | Background | Stein is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
-| Startup and wake | Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
+| Startup and wake | Check at every login and wake while monitoring is enabled. Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
 | Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Show each name and available version. Provide checkboxes for eligible updates. Select All skips manual updates. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
 | Update button | Disable Update immediately when no items are checked, whether the user clicks Deselect All or clears the last checkbox. Prevent submission until at least one item is checked again. Clearing the selection alone keeps the window open without showing a reminder. |
 | Cancel | Cancel remains available with zero items checked. Cancel and the red window close control both dismiss selection and open the reminder dialog. |
@@ -387,7 +391,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Click OK after a foreground check finds no updates | Return to the background and hide the Dock icon. The same result during a background check opens no window |
 | Cancel or close the update selection window and skip all items | After confirming or closing the reminder dialog, return to the background, hide the Dock icon and preserve the monitoring list |
 | Upgrade requiring sudo | Keep selectable in a verified bundle. Let sudo open the helper if needed during the upgrade. Offer manual instructions without a usable helper |
-| Homebrew filters the environment | The helper path, one-time session ID, Stein process ID and item name must reach the helper for approved upgrades. Omit these fields from background checks and previews. |
+| Homebrew filters the environment | The helper path, one-time session ID, Stein process ID, item name and interface language code must reach the helper for approved upgrades. Omit these fields from background checks and previews. |
 | Cancel authorization | Defer the item for 24 hours. Read receipts and verify changed dependencies again. Do not promise rollback |
 | Two independent instances of one installation | Approve once, close both normally, upgrade and reopen once after the batch |
 | The main app exits but abc_helper_1.app refuses | State that the main app exited, list remaining names and PIDs, and protect shared dependencies |
@@ -404,7 +408,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 
 ### 5. Scheduling and execution constraints
 
-**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, the interval is six hours while awake, with additional checks on login and actual wake. The home window waits for Check for Updates. Reminders have their own deadlines. Coalesce simultaneous triggers into a single check.
+**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, follow the selected local calendar schedule and check again at login and on wake. The home window waits for Check for Updates. Reminders have their own deadlines. Coalesce simultaneous triggers into a single check.
 
 **Inventory and versions.** Read the saved monitoring selection first. If it is empty, skip Homebrew entirely. For a nonempty selection, compare local inventory and resolve new items first. Stop if no eligible targets remain. Never use an empty argument list for a version check. Otherwise use the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources, then [installation data](https://docs.brew.sh/Querying-Brew) and `brew outdated --json=v2` with explicit targets to evaluate versions. Limit `--greedy` checks to monitored casks and upstream HEAD checks to monitored HEAD installations. Refreshing shared metadata can retrieve information for an entire tap. Use the installation prefix, package kind, tap and full package name to disambiguate entries. Preserve revisions and build numbers, and rely on Homebrew’s version decisions. Source refresh can update Homebrew itself and perform migrations. Only request upgrades for explicit targets.
 
@@ -430,4 +434,4 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 3. In isolation, verify dependency consent and post-refusal reminders, both shared dependency deferrals, transitive dependencies, graceful exit, a timeout at a save prompt, late exit notifications, background services, partial failures, retries and post-upgrade checks.
 4. Test login, wake, sleep, time zone changes, connectivity failures, disabled background access and concurrent Homebrew use. Verify the installed app is identifiable in System Settings and only starts package upgrades after the user clicks Update.
 
-**Timing** is six hours between routine checks while awake and one 90-second deadline per app for normal shutdown.
+**Timing** follows the Mac’s local clock. Routine checks stay at 10 AM through time zone and daylight saving changes. Each app has a single 90-second deadline for normal shutdown.

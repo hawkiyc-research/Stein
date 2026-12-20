@@ -60,7 +60,12 @@ shasum -a 256 ~/Downloads/Stein-0.3.6.zip
 3. 想修改清單時，從「應用程式」或 Spotlight 重新開啟 Stein，按「選擇程式要監控的項目」。有勾選項目時，按「確定」會儲存清單並回到主畫面。
 4. 若要暫停監控，按「全不選」再按「確定」。關閉「已暫停監控」說明後，Stein 會在背景待命，暫停檢查更新與詢問新安裝項目。重新勾選並儲存至少一項即可恢復。
 
-介面自動跟隨系統。首選語言為中文時顯示繁體中文，其餘語言顯示英文。
+### 檢查更新頻率與語言
+
+開啟 Stein 後，按螢幕左上方的 **Stein** 選單即可修改兩項偏好。勾號代表目前選項，下次啟動時仍會沿用。這兩個子選單適用於目前的原始碼版本，0.3.6 發行版尚未提供。
+
+- **Stein → 檢查更新頻率**　預設「每天」。選「每週」會在週一檢查，選「每月」會在每月 1 日檢查。三種排程都使用 Mac 當地時間上午 10 點。切換頻率不會立即發起檢查，也不會更動已排好的提醒。
+- **Stein → 語言**　可選 English、繁體中文或「跟隨系統」（預設）。跟隨系統時，macOS 首選語言為中文就顯示繁體中文，其他語言都顯示英文。更改後選單和視窗會立即切換，SteinAskPass 會在下次啟動授權時使用選定的語言。
 
 ### 確認 App 管理權限與背景執行
 
@@ -81,7 +86,7 @@ shasum -a 256 ~/Downloads/Stein-0.3.6.zip
 
 ### 更新與提醒
 
-**背景檢查**會在登入、Mac 喚醒、提醒到期，以及背景待命期間每 6 小時執行。Stein 不會為此喚醒休眠中的 Mac。若在睡眠或關機時錯過提醒，下次喚醒或登入時會重新檢查，未到期的提醒仍保留原時間。來源查詢失敗時會在 15 分鐘後提早重試一次。
+**背景檢查**依選定的頻率執行。只要有監控項目，每次登入、Mac 喚醒及提醒到期也會檢查。若正在操作 Stein 或進行更新，待程式回到背景後再補查。Stein 不會喚醒休眠中的 Mac。錯過的檢查在下次登入或喚醒時補做一次，未到期的提醒保留原定時間。來源查詢失敗時會在 15 分鐘後提早重試一次。
 
 **手動檢查**也會列出已延後提醒的項目。若檢查成功且沒有更新，按「確定」即可回到背景。背景檢查沒有發現更新時，Stein 會保持安靜。
 
@@ -140,7 +145,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 ### 使用限制與資料
 
 - App 管理狀態透過 macOS 的非公開 TCC 介面查詢。短暫的子程序只查詢自身狀態，不讀取 TCC 資料庫，不需要「完整取用磁碟」。若系統更新導致查詢失效，Stein 會顯示「無法確認」並停用上述操作。
-- 監控清單和提醒儲存在 `~/Library/Application Support/Stein/monitoring.json`。查詢會連線到 Homebrew、已設定的套件來源（Tap）和必要的上游來源。沒有固定版本的 Cask 可能需要下載檔案比對，未提供可比較的版本時無法只靠該項判定「下一版本」。
+- 檢查更新頻率與語言儲存在 Stein 的 macOS 偏好設定。監控清單和提醒儲存在 `~/Library/Application Support/Stein/monitoring.json`。查詢會連線到 Homebrew、已設定的套件來源（Tap）和必要的上游來源。沒有固定版本的 Cask 可能需要下載檔案比對，未提供可比較的版本時無法只靠該項判定「下一版本」。
 - 程序辨識使用可讀取的執行檔路徑、App 識別碼和 Homebrew 安裝收據。由其他直譯器啟動的工作、外部程式動態載入的函式庫及部分受限制的服務可能無法辨識。更新期間請避免在其他地方同時操作 Homebrew。
 - 預覽依照 Homebrew 的輸出格式解析，無法確認範圍時會停止該項。需要互動式終端機或額外權限的安裝可能失敗。Stein 不會解除版本鎖定。安裝腳本仍由各套件的發佈者提供。
 
@@ -198,6 +203,8 @@ STEIN_LOCAL_CHECK=1 swift test
 只要核對授權工具的參數，可執行 `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests`。測試透過本機 `brew ruby` 檢查環境變數，停用 sudo，不會開啟密碼視窗或升級套件。
 
 可加上 `STEIN_TEST_SESSION_ROUNDS=40` 重複驗證同一個測試 App 的雙實例退出和單次重開。預設執行 1 輪，最多 40 輪。`swift test --filter QuitCheckTests` 則可模擬退出期間讀取到不完整的程序資訊，無需開啟任何 App。
+
+`swift test --filter CheckScheduleTests` 可驗證日曆、時區、夏令時間、喚醒、重試和提醒的優先順序。已登入 Mac 時，執行 `STEIN_TEST_APP_SESSIONS=1 swift test --filter ApplicationMenuTests` 可使用隔離的偏好設定驗證選單切換、視窗狀態與設定保存。
 
 `swift test --filter PermissionMonitorTests` 可驗證授權狀態與延遲回覆。已登入 Mac 時，執行 `STEIN_TEST_APP_SESSIONS=1 swift test --filter PermissionWindowTests` 可測試監控清單、背景待命與權限變更。這兩組測試使用模擬授權，不變更系統設定。
 
@@ -267,7 +274,12 @@ shasum -a 256 ~/Downloads/Stein-0.3.6.zip
 3. To edit your list later, reopen Stein from Applications or Spotlight and click **Select Items to Monitor**. With at least one item selected, click **OK** to save and return home.
 4. To pause, choose **Deselect All** and click **OK**. Dismiss **Monitoring paused**. Stein stays idle in the background, suspending checks and prompts about new installations until you save at least one item again.
 
-Stein follows the system language. It uses Traditional Chinese when your preferred language is Chinese and English for all other languages.
+### Check frequency and language
+
+Open Stein and choose **Stein** in the macOS menu bar. A checkmark identifies each current choice. Stein remembers both choices across launches. These submenus are available in the current source build. The 0.3.6 release predates them.
+
+- **Stein → Update Check Frequency** defaults to **Daily**. **Weekly** checks on Monday and **Monthly** checks on the first of the month. All three run at 10 AM local time on your Mac. Changing the frequency keeps existing reminders and waits for the next scheduled check.
+- **Stein → Language** offers English, 繁體中文 (Traditional Chinese) and **Follow System** (default). Follow System uses Traditional Chinese when your first preferred language is Chinese and English otherwise. Menus and windows switch immediately. SteinAskPass uses the selected language the next time it starts an authorization.
 
 ### Checking App Management and background activity
 
@@ -288,7 +300,7 @@ While the home window is visible, both indicators refresh about once a second, e
 
 ### Updates and reminders
 
-**Background checks** run at login, on wake, when a reminder is due and every six hours while Stein is idle in the background. Stein never requests a wake. If a reminder falls due while the Mac is asleep or powered off, Stein checks again at wake or login. Future reminders keep their original deadlines. A failed source check gets one early retry after 15 minutes.
+**Background checks** follow your selected frequency. With monitoring enabled, Stein also checks at every login, on wake and when a reminder is due. If you are using Stein or an update is in progress, the pending check waits until Stein returns to the background. Stein never wakes a sleeping Mac. A single check at the next login or wake covers missed checks and preserves future reminder deadlines. A failed source check gets one early retry after 15 minutes.
 
 **Manual checks** include snoozed items. If everything is current, click **OK** to return to the background. A successful background check with no updates stays silent.
 
@@ -347,7 +359,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 ### Data and limitations
 
 - Stein checks App Management through a private macOS TCC interface. A short-lived child process checks its own status without reading the TCC database or requiring Full Disk Access. If an OS change breaks that interface, Stein reports the status as unavailable and disables those actions.
-- Monitoring and reminder state lives in `~/Library/Application Support/Stein/monitoring.json`. Checks can contact Homebrew, configured taps and upstream sources. Unversioned casks may require downloads to compare content. Without a comparable version, an item cannot trigger the next-version reminder on its own.
+- Stein stores the check frequency and language in its macOS preferences. Monitoring and reminder state lives in `~/Library/Application Support/Stein/monitoring.json`. Checks can contact Homebrew, configured taps and upstream sources. Unversioned casks may require downloads to compare content. Without a comparable version, an item cannot trigger the next-version reminder on its own.
 - Process detection relies on readable executable paths, app identifiers and Homebrew receipts. Interpreter-hosted jobs, dynamically loaded libraries in external software and some restricted services may escape detection. Avoid concurrent Homebrew changes during updates.
 - Preview parsing depends on Homebrew output. Unclear plans stop the affected operation. Installers requiring an interactive terminal or additional privileges can fail. Stein preserves pins. Package publishers control installer scripts.
 
@@ -405,6 +417,8 @@ On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests`
 Run `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests` to check the helper metadata through the installed `brew ruby` launcher. The test disables sudo and does not prompt for a password or upgrade packages.
 
 Set `STEIN_TEST_SESSION_ROUNDS=40` to repeat the two-instance quit and single relaunch cycle for the same fixture. The default is one cycle and the limit is 40. Run `swift test --filter QuitCheckTests` to simulate incomplete process information during shutdown without launching an app.
+
+Run `swift test --filter CheckScheduleTests` to verify calendar boundaries, time zones, daylight saving, wake events, retries and reminders. In a logged-in Mac session, `STEIN_TEST_APP_SESSIONS=1 swift test --filter ApplicationMenuTests` uses isolated preferences to verify menu actions, window state and persistence.
 
 Run `swift test --filter PermissionMonitorTests` to test permission changes and delayed responses. In a logged-in Mac session, run `STEIN_TEST_APP_SESSIONS=1 swift test --filter PermissionWindowTests` to check selection, idle behavior and revocations. Both suites use simulated permissions and leave System Settings unchanged.
 
