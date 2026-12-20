@@ -37,7 +37,7 @@
 | 已設定後手動點選 Launchpad 或 App 圖示 | 顯示 Dock 圖示和主視窗。左下「選擇程式要監控的項目」，右下「檢查更新」。即使 Stein 已在背景執行也使用相同入口。 | 開啟主視窗本身不發動更新查詢。兩個按鈕各自進入下列流程。 |
 | 主視窗 → 選擇程式要監控的項目 | 開啟同一個「監控項目選擇」視窗，帶入已儲存的勾選，並更新本機安裝清單。 | 儲存選擇，沿用首次設定的返回流程。確認清單不會啟動前景更新檢查。 |
 | 主視窗 → 檢查更新 | 至少監控一項，且 App 管理和背景執行都已允許時才能按下。先處理新安裝項目，再顯示「正在檢查更新」。手動檢查包含監控清單內已延後提醒的項目。 | 有更新就顯示本次可更新清單。成功查完且沒有更新，顯示「沒有需要更新的 App／套件」及右下角「確定」。 |
-| 已設定後登入、喚醒或排程到期 | 有監控項目時在背景檢查。正常登入和喚醒不重跑首次設定。 | 先在前景詢問新安裝項目是否加入監控。之後只在有符合提醒條件的更新時顯示更新清單。 |
+| 已設定後登入、喚醒或排程到期 | 有監控項目時先核對排程、提醒與重試，僅在到期時查詢。正常登入和喚醒不重跑首次設定。 | 先在前景詢問新安裝項目是否加入監控。之後只在有符合提醒條件的更新時顯示更新清單。 |
 
 #### 首次設定與停查
 
@@ -80,7 +80,7 @@
 | 語言 | 在「Stein → 語言」直接選 English、繁體中文或「跟隨系統」（預設）。系統首選中文時使用繁體中文，其他語言使用英文。切換時保留目前視窗、勾選項目及未回答的問題。下次啟動的 SteinAskPass 沿用選定語言。 |
 | 偏好保存 | 兩項選擇均跨啟動保存。主畫面維持原樣，不另開設定頁面。 |
 | 背景 | 在「系統設定」的背景活動清單可辨認 Stein。平時不顯示 Dock 或選單列圖示，不開檢查進度視窗。若沒有新安裝項目待確認，也沒有到期的更新提醒，就保持安靜。 |
-| 開機與喚醒 | 監控中每次登入和喚醒都補查一次。遵守監控清單與既有提醒時間。過期就補查，尚未到期就維持原訂時間。睡眠中不使用高效小睡，不要求系統喚醒。 |
+| 開機與喚醒 | 每次登入或喚醒先核對已保存的排程。每個日曆日、週（週一起算）或月最多一次例行檢查。錯過多期只補查一次，計入當期。到期提醒與重試仍獨立執行。睡眠中不使用高效小睡，不要求系統喚醒。 |
 | 選擇更新 | 有符合提醒條件的更新時顯示 Dock 圖示並要求切到前景。每列顯示名稱與最新版本，可由 Stein 升級的項目提供勾選框。「全選」略過需要手動更新的項目。左下「全選」「全不選」，右下「取消」「更新」。 |
 | 「更新」按鈕 | 沒有勾選任何項目時，「更新」立即反灰且不能送出。按「全不選」或手動取消最後一項勾選都適用。重新勾選至少一項才恢復可按。僅取消勾選不會關閉視窗或開啟提醒。 |
 | 取消 | 「取消」在零項勾選時仍可按。按「取消」或選擇視窗的紅色關閉鈕會關閉清單，再開提醒視窗。 |
@@ -151,7 +151,7 @@
 | 已確認空清單，期間安裝 D，再從主視窗勾選 D 並確認 | 停查期間不詢問。確認後回主畫面，下次檢查時不重複詢問 D |
 | 首次只勾選 A，B 已安裝但未勾選 | 重新啟動時不重問 B。B 自身有新版本也不觸發監控詢問 |
 | 移除已知項目 X、安裝 D，安裝總數相同 | 版本查詢前先顯示 D 的前景詢問與 Dock 圖示，左下「不監控」、右下「監控」 |
-| 背景發現 D，按「不監控」後再次喚醒 | 回背景檢查原清單。D 不加入監控，下一次不再詢問 |
+| 背景發現 D，按「不監控」後再次喚醒 | 完成原清單的檢查。未到下次排程時喚醒不會重新查詢，D 不加入監控，下一次不再詢問 |
 | 在新安裝項目 D 的詢問視窗按左上角紅色關閉鈕 | 只將 D 記為不監控，不開啟提醒時間視窗。再次檢查或重啟後不重問 D，仍可手動勾選 D |
 | 手動檢查發現 D，按「監控」 | 留在前景，這次就查 D。若 D 可更新，列入清單，仍須按「更新」才安裝 |
 | A、B、C 等待下一版本時發現新安裝的 D | 先詢問 D。選擇監控且 D 有更新時列 A、B、C、D。若 D 尚無更新，單純加入監控不解除等待 |
@@ -180,18 +180,20 @@
 | 主程式已關閉但 abc_helper_1.app 拒絕退出 | 標示主程式已退出並列出仍在執行的名稱及 PID。保護受影響的共用套件 |
 | 同一 Bundle ID 的多份安裝 | 停止該項更新，保留所有副本並列出路徑 |
 | 關閉後更新失敗或被延後 | 驗證原版完整時重開。檔案缺損、簽章或版本改變時保留警告，不執行 |
-| A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 背景查詢完成，保持安靜 |
+| A 0.0.3、B 1.0.3、C 2.5 選「下一版本」後重開機，版本未變 | 未到期時不查詢。下次查詢若版本未變，保持安靜 |
 | A 升到 0.0.4，B、C 也仍未更新 | 列 A、B、C |
 | 另一個已監控項目 D 首次可更新 | 列 A、B、C、D |
 | 19:59 打開下拉選單，停留至 20:00 | 保留「今天晚上 (20:00) 提醒我」並反灰。若原本選了這項，建議回到 24 小時預設值，等使用者確認 |
 | 先選「一小時後提醒我」再按提醒視窗的紅色關閉鈕 | 套用 24 小時，重開機不重算起點 |
-| 08:00 設 24 小時提醒，翌日 07:50 喚醒 | 07:50 檢查但不提早提醒，當日 08:00 到期再評估 |
+| 錯過週一 10:00，週二 09:00 開機 | 週二補查。下週一 06:30 開機先等待，10:00 才例行檢查 |
+| 錯過週一 10:00，直到下週一 06:30 才開機 | 06:30 補查，當天 10:00 略過。下一次是再下一個週一 10:00 |
+| 08:00 設 24 小時提醒，翌日 07:50 喚醒且無其他到期項目 | 07:50 不查詢，08:00 到期再評估，保留當天尚未到期的例行檢查 |
 | 19:00 選今晚，20:00 睡眠，21:10 才喚醒 | 21:10 補查，有更新才提醒，沒有主動喚醒 |
 | 只更新 A，B、C 都不是必要相依項目 | A 驗證成功後移出清單，B、C 在 24 小時後重查 |
 
 ### 5. 檢查方式與執行限制
 
-**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，依選定的當地日曆排程檢查，登入及實際喚醒加查，提醒到期獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」才查。若同時觸發，合併成一次查詢。
+**檢查方式。** [Homebrew 的 Tap 文件](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)說明用戶端會在執行 `brew update` 時取得 Tap 異動。官方套件資料也可以透過 [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/) 提供。沒有找到能訂閱全部已安裝項目的通用推播介面。[GitHub 儲存庫 Webhook](https://docs.github.com/en/webhooks/types-of-webhooks)通常需要管理權限，且一次提交不必然代表本機有適用更新。監控清單非空時，依選定的當地日曆排程檢查，登入與喚醒時僅補查過期排程。手動檢查、到期提醒和失敗後的單次重試獨立處理。從主視窗手動操作時，等使用者按下「檢查更新」才查。若同時觸發，合併成一次查詢。
 
 **取得並判斷版本。** 先讀取已儲存的監控設定。空清單直接結束，不呼叫 Homebrew。非空時先完成本機盤點及新項目詢問。若已無有效目標，同樣停止，不把空參數傳給 Homebrew。有目標才用 [Homebrew CLI](https://docs.brew.sh/Manpage) 刷新來源，搭配[安裝資訊](https://docs.brew.sh/Querying-Brew)與指定目標的 `brew outdated --json=v2` 判斷版本。只對已監控的 Cask 使用必要的 `--greedy` 檢查，只對已監控的 HEAD 安裝查上游提交。Homebrew 共用套件來源資料，刷新來源可能取得整個 Tap 的資訊。以安裝位置、套件種類、Tap 和完整套件名稱識別項目，避免同名混淆。以 Homebrew 的版本判斷為準，保留 build 與修訂版本。檢查階段的 `brew update` 可能更新 Homebrew 本身及執行必要遷移。套件升級使用選定的明確目標，不執行無參數的全量升級。
 
@@ -254,7 +256,7 @@ The **monitoring list** controls which installed items can trigger checks and re
 | Manual launch from Launchpad or the app icon after setup | Show the Dock icon and a home window. Place Select Items to Monitor at bottom left and Check for Updates at bottom right. Reopening a running background instance has the same effect. | Opening this window alone does not start an update check. The buttons lead to the two actions below. |
 | Home → Select Items to Monitor | Open the same picker with saved selections and refresh the local inventory. | Save the list and follow the same flow as the first launch. Confirming the selection does not initiate a foreground update check. |
 | Home → Check for Updates | Require a nonempty selection and approval for both App Management and background activity. Resolve any new installations before showing Checking for Updates. Include monitored items even if their reminders were deferred. | Show available updates or, after a successful empty check, “No apps or packages need updating” with OK at bottom right. |
-| Login, wake or scheduled event after setup | With a nonempty selection, check in the background. Ordinary login and wake do not repeat onboarding. | Ask about new installations in the foreground first. After that, show the update list only for eligible updates. |
+| Login, wake or scheduled event after setup | With a nonempty selection, check in the background only when a routine check, reminder or retry is due. Ordinary login and wake do not repeat onboarding. | Ask about new installations in the foreground first. After that, show the update list only for eligible updates. |
 
 #### Initial setup and persistent suspension
 
@@ -297,7 +299,7 @@ The standalone helper verifies its caller and output channel. Display the target
 | Language | Select English, 繁體中文 (Traditional Chinese) or Follow System (default) in Stein → Language. Follow System uses Traditional Chinese for Chinese and English for every other primary language. Switching preserves the current window, selection and pending questions. The next SteinAskPass invocation uses the selected language. |
 | Saved choices | Persist both choices across launches. Keep the home window unchanged and use the app menu directly without a separate settings window. |
 | Background | Stein is identifiable in System Settings under background activity. No persistent Dock or menu bar icon. No routine checking or up-to-date dialog. Remain silent unless there are new items to review or eligible updates. |
-| Startup and wake | Check at every login and wake while monitoring is enabled. Honor the monitoring list and persisted deadlines. Catch up on missed reminders without moving future deadlines. Do not request Power Nap or wake the Mac. |
+| Startup and wake | Read the saved schedule on login and wake. Allow at most one routine check per calendar day, Monday-based week or month. One catch-up covers all missed slots and counts toward the current period. Reminders and retries have their own deadlines. Do not request Power Nap or wake the Mac. |
 | Selection | When an update qualifies for a reminder, display the Dock icon and request foreground activation. Show each name and available version. Provide checkboxes for eligible updates. Select All skips manual updates. Put Select All and Deselect All at bottom left, Cancel and Update at bottom right. |
 | Update button | Disable Update immediately when no items are checked, whether the user clicks Deselect All or clears the last checkbox. Prevent submission until at least one item is checked again. Clearing the selection alone keeps the window open without showing a reminder. |
 | Cancel | Cancel remains available with zero items checked. Cancel and the red window close control both dismiss selection and open the reminder dialog. |
@@ -368,7 +370,7 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | Install D while suspended, then select D from home and press OK | No prompt while suspended. Return home after confirmation and include D on the next check without asking about D again. |
 | Select only A at setup while B is already installed | Do not ask about B on relaunch or when only its version changes |
 | Remove known X and install D, keeping the inventory count unchanged | Before querying versions, show a foreground prompt for D with a Dock icon, Don’t Monitor at bottom left and Monitor at bottom right |
-| A background check discovers D. Choose Don’t Monitor, then wake again | Resume the original check in the background, exclude D and do not prompt again |
+| A background check discovers D. Choose Don’t Monitor, then wake again | Finish the original check, exclude D and do not prompt again. Waking before the next deadline triggers no query |
 | Click the top-left red close button on the new installation prompt for D | Mark only D as unmonitored without opening the reminder dialog. Do not ask about D on later checks or after relaunch. D remains available in the picker |
 | A manual check discovers D. Choose Monitor | Keep the foreground window, check D immediately and list it if outdated. Installation still requires Update |
 | Detect newly installed D while A, B and C are deferred until the next version | Ask about D first. If accepted and outdated, show A, B, C and D. Adding a current D alone does not end the deferral |
@@ -397,18 +399,20 @@ Suppose A and B use F, and upgrading B requires changing F. Check whether A is u
 | The main app exits but abc_helper_1.app refuses | State that the main app exited, list remaining names and PIDs, and protect shared dependencies |
 | Multiple installations of one bundle ID | Block the affected upgrade, list the paths and preserve all copies |
 | Upgrade fails or gets deferred after quit | Reopen an intact original. Show a warning without launching on missing files, a changed signature or a different version |
-| Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Run the check silently |
+| Defer A 0.0.3, B 1.0.3 and C 2.5 until a new version, then restart with no change | Wait until a check is due and stay silent if versions remain unchanged |
 | A reaches 0.0.4 and B and C remain outdated | Show A, B and C |
 | A separate monitored item D becomes upgradable | Show A, B, C and D |
 | Open the dropdown at 19:59 and keep it open until 20:00 | Keep “Remind me tonight (20:00)” visible and disabled. If it was selected, the proposed fallback is the 24-hour default pending confirmation |
 | Select one hour and then close the reminder dialog with its red button | Apply 24 hours and preserve the start time across restarts |
-| Set a 24-hour reminder at 08:00 and wake at 07:50 the next day | Check silently at 07:50 and evaluate the deadline at 08:00 |
+| Miss Monday at 10:00 and start on Tuesday at 09:00 | Catch up Tuesday. At 06:30 the following Monday, wait until 10:00 |
+| Miss Monday at 10:00 and stay offline until 06:30 the following Monday | Catch up at 06:30, skip 10:00 that day and resume the following Monday at 10:00 |
+| Set a 24-hour reminder at 08:00 and wake at 07:50 the next day with nothing else due | Skip the 07:50 query, check at 08:00 and preserve the next routine slot |
 | Choose tonight at 19:00, sleep through 20:00 and wake at 21:10 | Catch up at 21:10 and alert only if updates remain, without waking the Mac early |
 | Upgrade only A when B and C are unrelated | Remove A upon verification and recheck B and C after 24 hours |
 
 ### 5. Scheduling and execution constraints
 
-**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, follow the selected local calendar schedule and check again at login and on wake. The home window waits for Check for Updates. Reminders have their own deadlines. Coalesce simultaneous triggers into a single check.
+**Scheduling.** [Homebrew’s tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) describes client refreshes through `brew update`. Official metadata can also come from the [Homebrew API](https://brew.sh/2023/02/16/homebrew-4.0.0/). No general push subscription covering all installed packages was identified. [GitHub repository webhooks](https://docs.github.com/en/webhooks/types-of-webhooks) normally require administrative rights, and a commit does not imply an applicable upgrade. For a nonempty monitoring list, follow the selected local calendar schedule. At login or wake, catch up only when overdue. The home window waits for Check for Updates. Manual checks, due reminders and a single early retry are independent of the routine limit. Coalesce simultaneous triggers into a single check.
 
 **Inventory and versions.** Read the saved monitoring selection first. If it is empty, skip Homebrew entirely. For a nonempty selection, compare local inventory and resolve new items first. Stop if no eligible targets remain. Never use an empty argument list for a version check. Otherwise use the [Homebrew CLI](https://docs.brew.sh/Manpage) to refresh sources, then [installation data](https://docs.brew.sh/Querying-Brew) and `brew outdated --json=v2` with explicit targets to evaluate versions. Limit `--greedy` checks to monitored casks and upstream HEAD checks to monitored HEAD installations. Refreshing shared metadata can retrieve information for an entire tap. Use the installation prefix, package kind, tap and full package name to disambiguate entries. Preserve revisions and build numbers, and rely on Homebrew’s version decisions. Source refresh can update Homebrew itself and perform migrations. Only request upgrades for explicit targets.
 

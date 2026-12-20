@@ -250,17 +250,18 @@ final class HomebrewTests: XCTestCase {
         var schedule = CheckSchedule(now:start, in:zone)
         schedule.completed(at:start,failed:false,in:zone)
         let ten = Date(timeIntervalSince1970:36000)
-        XCTAssertEqual(schedule.next(deadlines:[:],wake:false,now:start),ten)
+        XCTAssertEqual(schedule.next(deadlines:[:],now:start,in:zone),ten)
         let due = start.addingTimeInterval(3600)
         let reminder = [foo.id:due]
         let wake = start.addingTimeInterval(3000)
-        XCTAssertEqual(schedule.next(deadlines:reminder,wake:true,now:wake),wake)
+        XCTAssertEqual(schedule.next(deadlines:reminder,now:wake,in:zone),due)
+        // A separately requested check fails before the reminder is due.
         schedule.completed(at:wake,failed:true,in:zone)
-        XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:wake),due)
+        XCTAssertEqual(schedule.next(deadlines:reminder,now:wake,in:zone),due)
         schedule.completed(at:due,failed:true,in:zone)
-        XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),ten)
+        XCTAssertEqual(schedule.next(deadlines:reminder,now:due,in:zone),ten)
         schedule.completed(at:due,failed:false,in:zone)
-        XCTAssertEqual(schedule.next(deadlines:reminder,wake:false,now:due),due)
+        XCTAssertEqual(schedule.next(deadlines:reminder,now:due,in:zone),due)
         XCTAssertEqual(Policy.quitTimeout,90)
     }
 }

@@ -40,13 +40,14 @@ enum Screen: Equatable {
     private(set) var main: NSWindow?
     var prompts: [PromptWindow] = []
     private var timer: Timer?
+    var nextBackgroundCheck: Date? { timer?.isValid == true ? timer?.fireDate : nil }
     private let menuDefaults: UserDefaults
     private(set) var checks: CheckSchedule
     @Published private(set) var usesChinese = Language.isChinese
     private var sleeping = false
+    private var suspendedCheck: CheckedContinuation<Void, Never>?
     private var inFlight = false
     private var manual = false
-    private var needsWake = false
     private var abortView = false
     private var loadingError = false
     private let log = Logger(subsystem:"app.stein.Stein",category:"Background")
@@ -56,8 +57,7 @@ enum Screen: Equatable {
 
     init(permissions: PermissionMonitor? = nil, store: PreferenceFile? = nil, defaults: UserDefaults = .standard) {
         menuDefaults = defaults
-        let stored = defaults.string(forKey: Self.frequencyKey) ?? ""
-        checks = CheckSchedule(frequency: CheckFrequency(rawValue: stored) ?? .daily)
+        checks = SchedulePreferences(defaults: defaults).load()
         self.permissions = permissions ?? .bundled()
         self.store = store ?? PreferenceFile(url:FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
             .appendingPathComponent("Stein/monitoring.json"))
@@ -73,23 +73,35 @@ enum Screen: Equatable {
         #endif
         configureMenu()
         let notifications = NotificationCenter.default
-        notifications.addObserver(self, selector: #selector(clockChanged(_:)), name: .NSSystemTimeZoneDidChange, object: nil)
-        notifications.addObserver(self, selector: #selector(clockChanged(_:)), name: .NSSystemClockDidChange, object: nil)
+        notifications.addObserver(self, selector: #selector(clockChanged), name: .NSSystemTimeZoneDidChange, object: nil)
+        notifications.addObserver(self, selector: #selector(clockChanged), name: .NSSystemClockDidChange, object: nil)
         notifications.addObserver(self, selector: #selector(localeChanged), name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         center.addObserver(self, selector:#selector(activeSpaceChanged), name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
+        startSession(background: CommandLine.arguments.contains("--background"))
+    }
+
+    func startSession(background: Bool) {
         loadSettings()
         if loadingError { return }
-        if !CommandLine.arguments.contains("--background") { permissions.registerLoginIfMissing() }
+        if !background { permissions.registerLoginIfMissing() }
         if duringSetup { picker() }
-        else if CommandLine.arguments.contains("--background") { beginCheck(foreground: false) }
+        else if background { schedule() }
         else { present(.home) }
     }
     private func loadSettings() {
-        do { preferences = try store.load(); loadingError = false }
-        catch { loadingError = true; showError(error) }
+        do {
+            preferences = try store.load()
+            loadingError = false
+            // Keep the first planned slot even if the Mac shuts down before it.
+            if preferences.enabled { saveSchedule() }
+        } catch { loadingError = true; showError(error) }
+    }
+    private func saveSchedule() {
+        do { try SchedulePreferences(defaults: menuDefaults).save(checks) }
+        catch { log.error("Unable to save the background check schedule: \(error.localizedDescription)") }
     }
     private func resumeMonitoring() {
         #if DEBUG
@@ -205,37 +217,50 @@ enum Screen: Equatable {
         #if DEBUG
         if rendering { preferences = settings; return true }
         #endif
-        do { try store.save(settings); preferences = settings; return true }
-        catch { showError(error); return false }
+        do {
+            try store.save(settings)
+            if preferences.enabled != settings.enabled {
+                checks.restartMonitoring()
+                saveSchedule()
+            }
+            preferences = settings
+            return true
+        } catch { showError(error); return false }
     }
-    @objc private func sleep() {
+    @objc func sleep() {
         sleeping = true
         timer?.invalidate()
         permissions.stop()
     }
-    @objc private func wake() {
+    @objc func wake() {
         sleeping = false
+        let pending = suspendedCheck
+        suspendedCheck = nil
+        pending?.resume()
         resumeMonitoring()
-        guard preferences.enabled, !loadingError else { return }
-        if inFlight || updating || screen != .idle { needsWake = true; return }
-        beginCheck(foreground: false)
+        schedule()
     }
-    @objc nonisolated private func clockChanged(_ note: Notification) {
-        let newZone = note.name == .NSSystemTimeZoneDidChange
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            // Preserve an overdue check after a forward clock correction.
-            if newZone || !checks.isDue() { checks.reschedule(checks.frequency) }
-            schedule()
+    // Only the single in-flight check can wait here. Retain completed work across
+    // sleep rather than dropping a result and querying Homebrew again on wake.
+    func waitUntilAwake() async {
+        while sleeping {
+            await withCheckedContinuation { suspendedCheck = $0 }
         }
+    }
+
+    @objc nonisolated private func clockChanged() {
+        // The civil slot is unchanged. Only its mapping to an absolute timer changes.
+        Task { @MainActor [weak self] in self?.schedule() }
     }
     private func schedule() {
         timer?.invalidate()
+        timer = nil
         #if DEBUG
         if rendering { return }
         #endif
         guard !sleeping, !inFlight, !updating, screen == .idle, preferences.enabled, !loadingError else { return }
-        let tick = checks.next(deadlines: preferences.deadlines, wake: needsWake)
+        // Login, wake, and returning to idle all use the same persisted deadlines.
+        let tick = checks.next(deadlines: preferences.deadlines)
         let t = Timer(fire: max(tick, Date().addingTimeInterval(1)), interval: 0, repeats: false) { [weak self] fired in
             MainActor.assumeIsolated {
                 guard let self, self.timer === fired else { return }
@@ -301,8 +326,12 @@ enum Screen: Equatable {
         #endif
         guard preferences.enabled, !updating, !sleeping, !inFlight,
               foreground ? permissions.canProceed : screen == .idle else { return }
+        if !foreground {
+            // A clock or time-zone change may race an already queued timer.
+            let now = Date()
+            guard checks.next(deadlines: preferences.deadlines, now: now) <= now else { schedule(); return }
+        }
         timer?.invalidate()
-        needsWake = false
         inFlight = true
         manual = foreground; abortView = false
         warning = ""
@@ -312,11 +341,13 @@ enum Screen: Equatable {
             do {
                 let inventory = try Inventory.locate()
                 let items = try await inventory.read()
-                guard !abortView, !sleeping else { return }
+                if sleeping { await waitUntilAwake() }
+                guard !abortView else { return }
                 installed = items
                 let additions = preferences.newItems(in: items)
                 for (index, item) in additions.enumerated() {
-                    if abortView || sleeping { return }
+                    if sleeping { await waitUntilAwake() }
+                    if abortView { return }
                     let status = additions.count > 1 ? " · \(index + 1) / \(additions.count)" : ""
                     let monitor = await ask {
                         PromptText(title: tr("偵測到新安裝的項目","New installation") + status,
@@ -327,7 +358,8 @@ enum Screen: Equatable {
                     edited.record(item, monitor: monitor)
                     guard save(edited) else { return }
                 }
-                guard !sleeping, !abortView else { return }
+                if sleeping { await waitUntilAwake() }
+                guard !abortView else { return }
                 if !manual, screen == .idle { NSApp.setActivationPolicy(.accessory) }
                 var edited = preferences
                 edited.reconcile(items)
@@ -338,6 +370,8 @@ enum Screen: Equatable {
                 let scan = try await Homebrew(inventory: inventory).check(selected)
                 let now = Date()
                 checks.completed(at: now, failed: !scan.issues.isEmpty)
+                saveSchedule()
+                if sleeping { await waitUntilAwake() }
                 guard !abortView else { return }
                 warning = scan.issues.joined(separator: "\n")
                 if warning.isEmpty {
@@ -346,7 +380,6 @@ enum Screen: Equatable {
                 }
                 candidates = scan.updates
                 available = edited.visible(candidates, manual: manual, now: now)
-                if sleeping { needsWake = true; return }
                 if !available.isEmpty {
                     manualIDs = scan.manual
                     authorizationIDs = scan.needsAuthorization
@@ -357,6 +390,8 @@ enum Screen: Equatable {
                 }
             } catch {
                 checks.completed(failed: true)
+                saveSchedule()
+                if sleeping { await waitUntilAwake() }
                 if manual && !abortView { showError(error) }
             }
         }
@@ -435,7 +470,6 @@ enum Screen: Equatable {
 
 // Keep app-wide choices independent of in-flight inventory and reminder writes.
 extension Controller {
-    private static let frequencyKey = "checkFrequency"
     private static let languageKey = "interfaceLanguage"
 
     private var language: Language {
@@ -484,8 +518,8 @@ extension Controller {
     @objc private func selectFrequency(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let value = CheckFrequency(rawValue: raw),
               value != checks.frequency else { return }
-        menuDefaults.set(value.rawValue, forKey: Self.frequencyKey)
         checks.reschedule(value)
+        saveSchedule()
         for item in sender.menu?.items ?? [] { item.state = item === sender ? .on : .off }
         schedule()
     }

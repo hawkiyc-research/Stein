@@ -38,15 +38,15 @@ final class CheckScheduleTests: XCTestCase {
         let reminder = ["a": later]
         for frequency in CheckFrequency.allCases {
             var checks = CheckSchedule(frequency: frequency, now: early, in: taipei)
-            XCTAssertEqual(checks.next(deadlines: reminder, wake: true, now: early), early)
+            XCTAssertEqual(checks.next(deadlines: reminder, now: early, in: taipei), ten)
             checks.completed(at: early, failed: false, in: taipei)
-            XCTAssertEqual(checks.next(deadlines: reminder, wake: false, now: early), ten)
-            XCTAssertTrue(checks.isDue(at: ten))
+            XCTAssertEqual(checks.next(deadlines: reminder, now: early, in: taipei), ten)
+            XCTAssertTrue(checks.isDue(at: ten, in: taipei))
             let late = ten.addingTimeInterval(60)
-            XCTAssertEqual(checks.next(deadlines: reminder, wake: false, now: late), late)
+            XCTAssertEqual(checks.next(deadlines: reminder, now: late, in: taipei), late)
             checks.completed(at: late, failed: false, in: taipei)
-            XCTAssertEqual(checks.next(deadlines: reminder, wake: false, now: late), later)
-            XCTAssertFalse(checks.isDue(at: late))
+            XCTAssertEqual(checks.next(deadlines: reminder, now: late, in: taipei), later)
+            XCTAssertFalse(checks.isDue(at: late, in: taipei))
         }
     }
 
@@ -54,24 +54,76 @@ final class CheckScheduleTests: XCTestCase {
         let start = date("2026-06-09T08:00:00+08:00")
         var schedule = CheckSchedule(now: start, in: taipei)
         XCTAssertEqual(schedule.frequency, .daily)
-        XCTAssertEqual(schedule.next(deadlines: [:], wake: false, now: start), date("2026-06-09T10:00:00+08:00"))
+        XCTAssertEqual(schedule.next(deadlines: [:], now: start, in: taipei), date("2026-06-09T10:00:00+08:00"))
         schedule.reschedule(.weekly, at: start, in: taipei)
-        XCTAssertEqual(schedule.next(deadlines: [:], wake: false, now: start), date("2026-06-15T10:00:00+08:00"))
+        XCTAssertEqual(schedule.next(deadlines: [:], now: start, in: taipei), date("2026-06-15T10:00:00+08:00"))
         schedule.completed(at: start, failed: true, in: taipei)
         let retry = start.addingTimeInterval(900)
         schedule.reschedule(.monthly, at: start, in: taipei)
-        XCTAssertEqual(schedule.next(deadlines: ["a": start], wake: false, now: start), retry)
+        XCTAssertEqual(schedule.next(deadlines: ["a": start], now: start, in: taipei), retry)
         schedule.completed(at: retry, failed: true, in: taipei)
-        XCTAssertEqual(schedule.next(deadlines: ["a": start], wake: false, now: retry), date("2026-07-01T10:00:00+08:00"))
-        schedule.reschedule(.monthly, at: retry, in: TimeZone(identifier: "Europe/Paris")!)
-        XCTAssertEqual(schedule.next(deadlines: [:], wake: false, now: retry), date("2026-07-01T10:00:00+02:00"))
+        XCTAssertEqual(schedule.next(deadlines: ["a": start], now: retry, in: taipei), date("2026-07-01T10:00:00+08:00"))
+        let paris = TimeZone(identifier: "Europe/Paris")!
+        XCTAssertEqual(schedule.next(deadlines: [:], now: retry, in: paris), date("2026-07-01T10:00:00+02:00"))
     }
 
     func testCalendarCheckCanPrecedeRetry() {
         let now = date("2026-06-01T09:59:00+08:00")
         var schedule = CheckSchedule(frequency: .weekly, now: now, in: taipei)
         schedule.completed(at: now, failed: true, in: taipei)
-        XCTAssertEqual(schedule.next(deadlines: [:], wake: false, now: now), now.addingTimeInterval(60))
+        XCTAssertEqual(schedule.next(deadlines: [:], now: now, in: taipei), now.addingTimeInterval(60))
+    }
+
+    func testDailyWeekendCatchUpCoversMondayMorningEvenAcrossDST() {
+        let ny = TimeZone(identifier: "America/New_York")!
+        var schedule = CheckSchedule(now: date("2026-03-06T18:00:00-05:00"), in: ny)
+        let monday = date("2026-03-09T09:00:00-04:00")
+        let tuesday = date("2026-03-10T10:00:00-04:00")
+        XCTAssertEqual(schedule.next(deadlines: [:], now: monday, in: ny), monday)
+        schedule.completed(at: monday, failed: false, in: ny)
+        for hour in [1, 4, 8, 13] {
+            XCTAssertEqual(schedule.next(deadlines: [:], now: monday.addingTimeInterval(Double(hour)*3600), in: ny), tuesday)
+        }
+    }
+
+    func testFirstOfMonthCatchUpCollapsesMonthsAndDoesNotRepeatAtTen() {
+        var checks = CheckSchedule(frequency: .monthly, now: date("2026-12-18T18:00:00+08:00"), in: taipei)
+        let wake = date("2027-03-01T06:30:00+08:00")
+        XCTAssertTrue(checks.isDue(at: wake, in: taipei))
+        checks.completed(at: wake, failed: false, in: taipei)
+        let expected = date("2027-04-01T10:00:00+08:00")
+        XCTAssertEqual(checks.next(deadlines: [:], now: wake, in: taipei), expected)
+        XCTAssertEqual(checks.next(deadlines: [:], now: date("2027-03-27T18:00:00+08:00"), in: taipei), expected)
+    }
+
+    func testReminderBeforeTenDoesNotCountAsCatchUp() {
+        let wake = date("2026-12-21T07:50:00+08:00")
+        let due = date("2026-12-21T08:00:00+08:00")
+        let ten = date("2026-12-21T10:00:00+08:00")
+        var checks = CheckSchedule(frequency: .weekly, now: wake, in: taipei)
+        let reminder = ["demo": due]
+        XCTAssertEqual(checks.next(deadlines: reminder, now: wake, in: taipei), due)
+        XCTAssertEqual(checks.next(deadlines: reminder, now: due, in: taipei), due)
+        checks.completed(at: due, failed: false, in: taipei)
+        XCTAssertEqual(checks.next(deadlines: [:], now: due, in: taipei), ten)
+        checks.completed(at: ten, failed: false, in: taipei)
+        let later = ten.addingTimeInterval(3600)
+        XCTAssertEqual(checks.next(deadlines: ["demo": later], now: ten, in: taipei), later)
+    }
+
+    func testPauseDoesNotAccumulateMissedChecksAndChangingFrequencyCannotRepeatACatchUp() {
+        let start = date("2026-12-20T10:00:00+08:00")
+        var checks = CheckSchedule(frequency: .weekly, now: start, in: taipei)
+        let morning = date("2026-12-28T06:30:00+08:00")
+        checks.completed(at: morning, failed: false, in: taipei)
+        checks.reschedule(.daily, at: morning, in: taipei)
+        XCTAssertEqual(checks.next(deadlines: [:], now: morning, in: taipei), date("2026-12-29T10:00:00+08:00"))
+        checks.reschedule(.weekly, at: morning, in: taipei)
+        XCTAssertEqual(checks.next(deadlines: [:], now: morning, in: taipei), date("2027-01-04T10:00:00+08:00"))
+        checks.completed(at: morning, failed: true, in: taipei)
+        let resume = date("2027-01-21T14:00:00+08:00")
+        checks.restartMonitoring(at: resume, in: taipei)
+        XCTAssertEqual(checks.next(deadlines: [:], now: resume, in: taipei), date("2027-01-25T10:00:00+08:00"))
     }
 
     func testLanguageOverridesAndSystemFallback() {
