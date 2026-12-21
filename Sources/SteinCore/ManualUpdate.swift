@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 
 struct AdministratorRequired: LocalizedError, Sendable {
@@ -6,8 +7,7 @@ struct AdministratorRequired: LocalizedError, Sendable {
 
 public enum ManualUpdate {
     public static var explanation: String {
-        tr("此項更新需要 sudo 權限。請自行在「終端機」執行下方指令，依 Homebrew 提示授權。",
-           "This update requires sudo. Run the command in Terminal and authorize Homebrew when prompted.")
+        tr(.manualAuthorization)
     }
 
     // Display text only. Never pass the generated string to a shell or elevate brew itself.
@@ -53,7 +53,7 @@ public enum ManualUpdate {
               let casks = json["casks"] as? [[String:Any]], casks.count == 1,
               let cask = casks.first, cask["token"] as? String == item.token,
               cask["tap"] as? String == item.tap, let artifacts = cask["artifacts"] as? [[String:Any]] else {
-            throw SteinError(tr("無法確認套件的安裝規則，請重新檢查。","Cannot verify the cask installation rules. Check again."))
+            throw SteinError(tr(.unknownCaskRules))
         }
         return artifacts.contains { artifact in
             if artifact["pkg"] != nil || artifact["keyboard_layout"] != nil
@@ -99,8 +99,7 @@ extension Homebrew {
         for (item, flag) in zip(casks,flags) {
             if flag == true { manual.insert(item.id) }
             if flag == nil {
-                issues.append(item.name + tr(" 的授權需求尚未確認，更新前會再檢查。",
-                                              " · Authorization requirements will be checked again before updating."))
+                issues.append(item.name + tr(.recheckAuthorization))
             }
         }
         return (manual,issues)

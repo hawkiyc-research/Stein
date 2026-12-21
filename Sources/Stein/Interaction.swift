@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import SwiftUI
 import SteinCore
@@ -93,11 +94,11 @@ enum ProcessTable {
     // Only executable paths are needed. Do not collect command-line arguments.
     private static func scan(_ visit: (pid_t,String) -> Void) throws {
         let count = proc_listallpids(nil, 0)
-        guard count > 0 else { throw SteinError(tr("無法讀取執行狀態","Cannot inspect running processes")) }
+        guard count > 0 else { throw SteinError(tr(.cannotInspect)) }
         var pids = [pid_t](repeating:0,count:Int(count) + 512)
         let bytes = Int32(pids.count * MemoryLayout<pid_t>.stride)
         let read = proc_listallpids(&pids,bytes)
-        guard read > 0, read < pids.count else { throw SteinError(tr("無法確認執行狀態","Incomplete process snapshot")) }
+        guard read > 0, read < pids.count else { throw SteinError(tr(.incompleteSnapshot)) }
         var buffer = [CChar](repeating:0,count:4096)
         var seenSelf = false
         for pid in pids.prefix(Int(read)) where pid > 0 {
@@ -111,7 +112,7 @@ enum ProcessTable {
                 ? URL(fileURLWithPath:path).resolvingSymlinksInPath().path : path
             visit(pid,comparable)
         }
-        guard seenSelf else { throw SteinError(tr("無法查核程式路徑","Cannot verify executable paths")) }
+        guard seenSelf else { throw SteinError(tr(.unknownPaths)) }
     }
     struct Member: Sendable {
         let parent: pid_t
@@ -221,12 +222,12 @@ enum ProcessTable {
         let dep = dependency.item
         let list = roots.map(\.item.name).joined(separator:", ")
         return await ask {
-            let versions = (dep.version.isEmpty ? tr("尚未安裝","Not installed") : dep.version) + " → " +
-                (dependency.target.isEmpty ? tr("新安裝","New installation") : dependency.target)
-            return PromptText(title:tr("未監控的相依套件","Unmonitored dependency"),
+            let versions = (dep.version.isEmpty ? tr(.notInstalled) : dep.version) + " → " +
+                (dependency.target.isEmpty ? tr(.newInstallation) : dependency.target)
+            return PromptText(title:tr(.unmonitoredDependency),
                 message:"\(dep.name)   \(versions)",
-                detail:tr("更新 \(list) 需要一併更新 \(dep.name)。\n同意僅限本次。略過後，將在下一版本時提醒。","Updating \(list) also requires \(dep.name).\nApproval applies only to this batch. Skipping defers until a new version."),
-                negative:tr("略過此更新","Skip Update"), positive:tr("同意升級","Allow Upgrade"))
+                detail:tr(.dependencyQuestion(list, dep.name)),
+                negative:tr(.skipUpdate), positive:tr(.allowUpgrade))
         }
     }
     func choices(for items: [Item], needed: @escaping @MainActor (Set<String>) -> Set<String>) async -> [String: ExitChoice] {
@@ -248,11 +249,11 @@ enum ProcessTable {
                 for item in slice {
                     guard let original = approved[item.id] else { continue }
                     windows[item.id] = enqueue {
-                        PromptText(title:tr("程式正在執行","App in use"),
-                            message:tr("要關閉 \(item.name) 嗎？","Quit \(item.name)?"),
+                        PromptText(title:tr(.appInUse),
+                            message:tr(.quitQuestion(item.name)),
                             detail: Self.quitMessage(item, approved:original),
-                            negative:tr("稍後提醒","Remind Me Later"),
-                            positive:original.hasTargets ? tr("關閉 App","Quit App") : tr("重新檢查","Check Again"))
+                            negative:tr(.remindLater),
+                            positive:original.hasTargets ? tr(.quitApp) : tr(.checkAgain))
                     } reply: { answer in
                         windows[item.id] = nil
                         pending[item.id] = answer ? .quit(original) : .later
@@ -354,21 +355,17 @@ enum ProcessTable {
 
     static func quitMessage(_ item: Item, approved: QuitApproval) -> String {
         guard approved.hasTargets else {
-            return tr("只偵測到背景程序。請自行正常結束後再繼續，Stein 不會強制停止或重跑命令。",
-                      "Only background processes were found. Stop them normally before continuing. Stein never kills them or replays commands.")
+            return tr(.backgroundOnly)
         }
         let count = approved.owners.count
         let helpers = approved.helpers.count
-        let summary = tr("主實例 \(count) 個，輔助程式 \(helpers) 個。","Main instances: \(count)  ·  Helper apps: \(helpers)")
+        let summary = tr(.instanceCounts(count, helpers))
         let note = DesktopStop.handles(item)
-            ? tr("停止 Docker Desktop 會中斷本機容器，容器是否重啟取決於其設定。\n",
-                 "Stopping Docker Desktop interrupts local containers. Their restart policies determine which return.\n") : ""
-        let save = tr("請先儲存所有工作與連線狀態。Stein 會嘗試正常關閉已列入的實例和可驗證的輔助程式，最多等 \(Policy.quitTimeoutText) 秒，不會強制關閉。",
-                      "Save your work and sessions first. Stein requests a normal quit for these instances and verified helpers. It waits up to \(Policy.quitTimeoutText) seconds without forcing a quit.")
+            ? tr(.dockerStop) : ""
+        let save = tr(.saveBeforeQuit(Policy.quitTimeoutText))
         let reopen = count > 0
-            ? tr("整批結束後只重開一次。視窗、分頁和連線能否還原由 App 決定。",
-                 "Stein reopens the app once at the end of the batch. The app controls which windows, tabs and connections return.")
-            : tr("主程式目前沒有執行，更新後不會啟動。","The main app is not running and will stay closed.")
+            ? tr(.reopenOnce)
+            : tr(.stayClosed)
         return summary + "\n" + note + save + "\n" + reopen
     }
 
@@ -436,16 +433,14 @@ enum ProcessTable {
         if let owner = approved.owners.first, sessions(item) != .none {
             original = await Task.detached(priority:.utility) { ClosedApp.capture(owner) }.value
             guard original != nil else {
-                return .blocked(tr("無法確認原 App 的身分或簽章，請自行退出後再重試。",
-                                   "Could not identify the original app or its signature. Quit it manually and retry."))
+                return .blocked(tr(.unknownSignature))
             }
             if DesktopStop.handles(item) {
                 let root = URL(fileURLWithPath:owner.path)
                 guard let binary = await Task.detached(priority:.utility,operation:{
                     DesktopStop.executable(in:root)
                 }).value else {
-                    return .blocked(tr("無法驗證 Docker Desktop 的停止工具，請手動正常退出。",
-                                       "Could not verify the Docker Desktop stop tool. Quit Desktop manually."))
+                    return .blocked(tr(.invalidDockerTool))
                 }
                 guard await safe() else { return .keepSessions }
                 guard ContinuousClock.now < limit else { return .timedOut }
@@ -530,7 +525,7 @@ enum ProcessTable {
         do { checked = try await ReopenRequest.validate(requests) }
         catch {
             for request in requests {
-                warnings[request.item.id] = tr("重開前的檢查中斷，請手動開啟。","Validation was interrupted. Reopen manually.")
+                warnings[request.item.id] = tr(.validationStopped)
             }
             return warnings
         }
@@ -541,10 +536,8 @@ enum ProcessTable {
             guard !launched.contains(request.original.path) else { continue }
             guard let candidate, await Task.detached(priority:.utility,operation:{ candidate.stillInstalled() }).value else {
                 warnings[key] = request.upgraded
-                    ? tr("已更新，但無法驗證新版 App 的完整性或開發者，未自動重開。",
-                         "Updated, but the new app or its publisher could not be verified. Not reopened.")
-                    : tr("無法確認原版 App 仍完整，未自動重開。請檢查安裝狀態。",
-                         "The original app could not be verified. Check the installation before reopening.")
+                    ? tr(.newAppUnverified)
+                    : tr(.oldAppUnverified)
                 continue
             }
             let idle = await readyToReopen(item,upgraded:request.upgraded)
@@ -552,8 +545,7 @@ enum ProcessTable {
             case .open: break
             case .alreadyRunning: continue
             case .uncertain:
-                warnings[key] = tr("無法排除其他執行中的實例或背景程序，未重複啟動。",
-                                   "Another instance or background process may be running. No additional launch was requested.")
+                warnings[key] = tr(.possibleDuplicate)
                 continue
             }
             let configuration = NSWorkspace.OpenConfiguration()
@@ -571,7 +563,7 @@ enum ProcessTable {
                     throw SteinError("Launch was not confirmed")
                 }
             } catch {
-                warnings[key] = tr("未能確認 App 已重開，請手動開啟。","Relaunch was not confirmed. Open the app manually.")
+                warnings[key] = tr(.reopenUnconfirmed)
             }
         }
         return warnings

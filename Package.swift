@@ -7,15 +7,16 @@ let package = Package(
     products: [.executable(name: "Stein", targets: ["Stein"]),
                .executable(name: "SteinUpdater", targets: ["SteinUpdater"])],
     targets: [
+        .target(name: "SteinLocalization"),
         .target(name: "SteinAuthorization"),
-        .executableTarget(name: "SteinAskPass", dependencies: ["SteinAuthorization"]),
-        .target(name: "SteinCore", dependencies: ["SteinAuthorization"]),
+        .executableTarget(name: "SteinAskPass", dependencies: ["SteinLocalization","SteinAuthorization"]),
+        .target(name: "SteinCore", dependencies: ["SteinLocalization","SteinAuthorization"]),
         .target(name: "SteinPermissions"),
-        .target(name: "SteinBridge", dependencies: ["SteinCore","SteinAuthorization","SteinPermissions"]),
-        .executableTarget(name: "SteinUpdater", dependencies: ["SteinCore","SteinBridge","SteinPermissions"]),
-        .executableTarget(name: "Stein", dependencies: ["SteinCore","SteinAuthorization","SteinPermissions","SteinBridge"]),
+        .target(name: "SteinBridge", dependencies: ["SteinLocalization","SteinCore","SteinAuthorization","SteinPermissions"]),
+        .executableTarget(name: "SteinUpdater", dependencies: ["SteinLocalization","SteinCore","SteinBridge","SteinPermissions"]),
+        .executableTarget(name: "Stein", dependencies: ["SteinLocalization","SteinCore","SteinAuthorization","SteinPermissions","SteinBridge"]),
         .executableTarget(name: "SteinLogin"),
-        .testTarget(name: "SteinCoreTests", dependencies: ["SteinCore","SteinAuthorization"]),
-        .testTarget(name: "SteinAppTests", dependencies: ["Stein","SteinCore","SteinAuthorization","SteinBridge"])
+        .testTarget(name: "SteinCoreTests", dependencies: ["SteinLocalization","SteinCore","SteinAuthorization"]),
+        .testTarget(name: "SteinAppTests", dependencies: ["SteinLocalization","Stein","SteinCore","SteinAuthorization","SteinBridge"])
     ]
 )

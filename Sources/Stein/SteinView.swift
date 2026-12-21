@@ -1,3 +1,4 @@
+import SteinLocalization
 import SwiftUI
 import SteinCore
 
@@ -16,34 +17,33 @@ struct SteinView: View {
     private var title: String {
         switch screen {
         case .home,.idle: return Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Stein"
-        case .loading: return tr("讀取安裝清單","Reading inventory")
-        case .checking: return tr("正在檢查更新","Checking for updates")
-        case .picker: return tr("監控項目選擇","Items to monitor")
-        case .paused: return tr("已暫停監控","Monitoring paused")
-        case .selection: return tr("可用更新","Available updates")
-        case .reminder: return tr("提醒時間","Remind me")
-        case .progress: return tr("更新進度","Update progress")
-        case .current: return tr("檢查完成","Check complete")
-        case .error: return tr("無法完成操作","Unable to complete")
+        case .loading: return tr(.readingInventory)
+        case .checking: return tr(.checkingUpdates)
+        case .picker: return tr(.itemsToMonitor)
+        case .paused: return tr(.monitoringPaused)
+        case .selection: return tr(.availableUpdates)
+        case .reminder: return tr(.reminderTitle)
+        case .progress: return tr(.progressTitle)
+        case .current: return tr(.checkComplete)
+        case .error: return tr(.unableToComplete)
         }
     }
     private var subtitle: String {
         switch screen {
-        case .home: return tr("Homebrew 更新管理","Homebrew updates")
-        case .picker: return tr("已選取 \(model.checked.count) / \(model.monitorRows.count) 個項目",
-                                "\(model.checked.count) of \(model.monitorRows.count) selected")
-        case .selection: return tr("已選取 \(model.checked.count) 個項目","\(model.checked.count) selected")
+        case .home: return tr(.homeSubtitle)
+        case .picker: return tr(.selectionFraction(model.checked.count, model.monitorRows.count))
+        case .selection: return tr(.selectionCount(model.checked.count))
         case .progress:
             if let key = model.pendingAuthorization, let current = model.batch.updates[key] {
-                return tr("等待管理員授權","Waiting for authorization") + " · " + current.item.name
+                return tr(.waitingForAuthorization) + " · " + current.item.name
             }
-            if model.batch.reopening { return tr("正在驗證並重開 App","Verifying and reopening apps") }
-            if model.updating { return tr("正在處理更新","Working on your updates") }
+            if model.batch.reopening { return tr(.verifyingApps) }
+            if model.updating { return tr(.updatingBatch) }
             let n = model.batch.failures.count
-            if n > 0 { return tr("\(n) 個項目更新失敗","Failed updates · \(n)") }
-            if model.batch.needsAttention { return tr("部分項目需到終端機更新","Some items require Terminal") }
-            if !model.batch.notices.isEmpty { return tr("處理完畢，請查看項目提示","Finished · Review the notices below") }
-            return tr("本次更新已完成","Updates complete")
+            if n > 0 { return tr(.failedCount(n)) }
+            if model.batch.needsAttention { return tr(.terminalRequired) }
+            if !model.batch.notices.isEmpty { return tr(.reviewNotices) }
+            return tr(.updatesComplete)
         default: return ""
         }
     }
@@ -55,7 +55,7 @@ struct SteinView: View {
             HStack(spacing:12) { buttons }.padding(.horizontal,18).frame(height:73)
         }
         .background(LinearGradient(colors:[.pine,.shade],startPoint:.topLeading,endPoint:.bottomTrailing))
-        .environment(\.locale, Locale(identifier: model.usesChinese ? "zh-Hant" : "en"))
+        .environment(\.locale, Locale(identifier: model.interfaceLanguage.code))
         .ignoresSafeArea()
         .task(id:screen) {
             guard screen == .reminder else { return }
@@ -71,25 +71,24 @@ struct SteinView: View {
         case .home:
             PermissionPanel(status:permissions.status, count:model.preferences.monitored?.count ?? 0,
                 openManagement:permissions.openManagement, openUpdater:permissions.openUpdater, openLogin:permissions.openLogin)
-                .id(model.usesChinese)
+                .id(model.interfaceLanguage)
         case .paused:
             VStack(spacing:10) {
-                Label(tr("未選取任何 Homebrew 項目","No Homebrew items selected"),systemImage:"pause.circle.fill")
+                Label(tr(.noHomebrewItems),systemImage:"pause.circle.fill")
                     .font(.title3.bold()).foregroundStyle(Color.pine)
-                Text(tr("Stein 會在背景待命，直到你重新選取監控項目。\n這段期間不會檢查更新或詢問新安裝的項目。",
-                        "Stein will stay idle in the background. Update checks and prompts for new installations will resume when you select items to monitor."))
+                Text(tr(.idleHelp))
                     .font(.system(size:14)).multilineTextAlignment(.center).lineSpacing(3)
                     .lineLimit(4)
             }.padding(.horizontal,22)
         case .loading,.checking:
             ProgressView().controlSize(.regular).tint(.pine)
         case .current:
-            Label(tr("沒有需要更新的 App／套件","No apps or packages need updating"),systemImage:"checkmark.circle.fill")
+            Label(tr(.noUpdates),systemImage:"checkmark.circle.fill")
                 .font(.title3.bold()).foregroundStyle(Color.pine).padding()
         case .picker,.selection: selectionList
         case .progress: progressList
         case .reminder:
-            Picker(tr("下次提醒","Next reminder"),selection:$model.reminder) {
+            Picker(tr(.nextReminder),selection:$model.reminder) {
                 ForEach(Reminder.allCases,id:\.rawValue) { option in
                     Text(option.title).tag(option)
                         .disabled(option == .tonight && option.deadline(at:now) == nil)
@@ -107,38 +106,38 @@ struct SteinView: View {
     @ViewBuilder private var buttons: some View {
         switch screen {
         case .home:
-            secondary(tr("選擇程式要監控的項目","Select Items to Monitor"),model.picker)
+            secondary(tr(.selectItems),model.picker)
             Spacer()
-            primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled || !permissions.canProceed)
+            primary(tr(.checkUpdates),model.checkManually).disabled(!model.preferences.enabled || !permissions.canProceed)
         case .picker,.selection:
-            secondary(tr("全選","Select All")) {
+            secondary(tr(.selectAll)) {
                 model.checked = picking ? Set(model.monitorRows.map(\.id)) : model.selectable
             }
-            secondary(tr("全不選","Deselect All")) { model.checked = [] }
+            secondary(tr(.deselectAll)) { model.checked = [] }
             Spacer()
-            if picking { primary(tr("確定","OK"),model.confirmPicker) }
+            if picking { primary(tr(.ok),model.confirmPicker) }
             else {
-                secondary(tr("取消","Cancel"),model.postpone).keyboardShortcut(.cancelAction)
+                secondary(tr(.cancel),model.postpone).keyboardShortcut(.cancelAction)
                 Button { model.startUpgrade() } label: {
-                    HStack(spacing:7) { Text(tr("更新","Update")); Image(systemName:"chevron.up.2").fontWeight(.heavy) }
+                    HStack(spacing:7) { Text(tr(.update)); Image(systemName:"chevron.up.2").fontWeight(.heavy) }
                 }.buttonStyle(SteinButtonStyle(primary:true)).keyboardShortcut(.defaultAction).disabled(model.checked.isDisjoint(with:model.selectable) || !permissions.canProceed)
             }
         case .progress:
             if !model.updating && model.batch.needsAttention {
                 if !model.batch.failures.isEmpty {
-                    Button(tr("重試失敗項目","Retry Failed Items")) { model.startUpgrade(retry:true) }
+                    Button(tr(.retryFailed)) { model.startUpgrade(retry:true) }
                         .buttonStyle(SteinButtonStyle(primary:true)).disabled(!permissions.canProceed)
                 }
-                secondary(tr("稍後處理","Handle Later"),model.handleLater)
+                secondary(tr(.handleLater),model.handleLater)
             }
             Spacer()
-            primary(tr("確定","OK"),model.closeMessage).disabled(model.updating || model.batch.needsAttention)
+            primary(tr(.ok),model.closeMessage).disabled(model.updating || model.batch.needsAttention)
         case .reminder:
             Spacer()
-            primary(tr("確定","OK")) { model.finishReminder(model.reminder) }
+            primary(tr(.ok)) { model.finishReminder(model.reminder) }
         case .current,.error,.paused:
             Spacer()
-            primary(tr("確定","OK"),model.closeMessage)
+            primary(tr(.ok),model.closeMessage)
         default: Spacer()
         }
     }
@@ -151,10 +150,10 @@ struct SteinView: View {
     private var selectionList: some View {
         VStack(spacing:0) {
             HStack {
-                Text(tr("項目","Item")).padding(.leading,picking ? 63 : 82)
+                Text(tr(.item)).padding(.leading,picking ? 63 : 82)
                 Spacer()
-                column(tr("目前版本","Installed"))
-                if !picking { column(tr("最新版本","Latest")) }
+                column(tr(.installed))
+                if !picking { column(tr(.latest)) }
             }.font(.system(size:16,weight:.bold)).padding(.horizontal,16).frame(height:45)
             separator
             ScrollView {
@@ -163,8 +162,8 @@ struct SteinView: View {
                         ForEach(0..<4,id:\.self) { n in
                             let group = model.monitorRows.filter { $0.item.group == n }
                             if !group.isEmpty {
-                                let label = [tr("應用程式與其他 Cask","Apps and other casks"),tr("直接安裝的 Formula","Requested formulae"),
-                                             tr("相依套件","Dependencies"),tr("未分類","Unclassified")][n]
+                                let label = [tr(.appsAndCasks),tr(.requestedFormulae),
+                                             tr(.dependencies),tr(.unclassified)][n]
                                 Text(label + "  ·  \(group.count)").font(.system(size:13,weight:.bold))
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,22)
                                     .frame(height:28).background(Color.pine.opacity(0.09))
@@ -202,33 +201,32 @@ struct SteinView: View {
                         Text(item.name).font(.system(size:picking ? 15 : 18,weight:.semibold))
                             .lineLimit(1).truncationMode(.middle)
                         if item.tap != "homebrew/core" && item.tap != "homebrew/cask" || item.pinned {
-                            Text((item.pinned ? tr("已鎖定 · ","Pinned · ") : "") + item.tap).font(.caption).lineLimit(1)
+                            Text((item.pinned ? tr(.pinnedPrefix) : "") + item.tap).font(.caption).lineLimit(1)
                         }
                     }
                     Spacer(minLength:2)
                     column(item.version)
-                    if !picking { column(target == "latest" ? tr("未提供版本號","Unversioned") : target ?? tr("已是最新","Current")) }
+                    if !picking { column(target == "latest" ? tr(.unversioned) : target ?? tr(.current)) }
                 }
                 .font(.system(size:picking ? 14 : 16,weight:.medium,design:.monospaced))
                 .padding(.horizontal,20).frame(height:picking ? 45 : 61).contentShape(Rectangle())
             }.buttonStyle(.plain).help(item.argument + " · " + item.version + (target.map{" → " + $0} ?? ""))
                 .disabled(manual)
-                .accessibilityValue(manual ? tr("需要 sudo 權限","Requires sudo") : marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
+                .accessibilityValue(manual ? tr(.requiresSudo) : marked ? tr(.checked) : tr(.unchecked))
             if let child = entry.updater {
                 HStack(spacing:12) {
                     Image(systemName:"arrow.turn.down.right").accessibilityHidden(true)
                     Text(SteinComponent.updater.displayName).fontWeight(.medium)
                     Spacer()
                     column(child.version)
-                    if !picking { column(entry.updaterLatest ?? tr("已是最新","Current")) }
+                    if !picking { column(entry.updaterLatest ?? tr(.current)) }
                 }.padding(.leading,73).padding(.trailing,20).padding(.bottom,9)
                     .font(.system(size:13,design:.monospaced)).foregroundStyle(Color.pine)
                     .accessibilityElement(children:.combine)
             }
             if manual { terminalInstructions(item) }
             if !picking && model.authorizationIDs.contains(item.id) {
-                Label(tr("需要 sudo 權限，更新時可能會要求輸入 Mac 密碼。",
-                         "Requires sudo. You may be asked for your Mac password during the upgrade."),
+                Label(tr(.sudoHelp),
                       systemImage:"lock.shield")
                     .font(.system(size:13,weight:.semibold)).foregroundStyle(Color.bronze)
                     .padding(.horizontal,21).padding(.bottom,8)
@@ -253,16 +251,16 @@ struct SteinView: View {
         let status = permissions.status
         if !status.ready && status.management != .checking {
             HStack(spacing:10) {
-                Label(tr("請確認所列權限","Check the listed permissions"),systemImage:"lock.fill")
+                Label(tr(.checkPermissions),systemImage:"lock.fill")
                 Spacer()
                 if status.management != .allowed {
-                    Button(tr("App 管理","App Management"),action:permissions.openManagement)
+                    Button(tr(.appManagement),action:permissions.openManagement)
                 }
                 if let value = status.updater, value != .allowed {
                     Button(SteinComponent.updater.displayName,action:permissions.openUpdater)
                 }
                 if let notice = status.login, notice != .incomplete {
-                    Button(notice == .approval ? tr("背景執行","Background") : tr("重試登錄","Retry Registration"),
+                    Button(notice == .approval ? tr(.background) : tr(.retryRegistration),
                            action:permissions.openLogin)
                 }
             }.font(.system(size:13,weight:.semibold)).foregroundStyle(Color.bronze)
@@ -274,17 +272,16 @@ struct SteinView: View {
                 alert(status.login == .incomplete ? LoginAgent.Notice.incomplete.text : PermissionPanel.unavailable)
             } else if screen == .progress, model.batch.updates.values.contains(where:{ $0.item.component != nil }),
                       status.management != .allowed || status.updater.map({ $0 != .allowed }) == true {
-                alert(tr("新版可能需要重新授權。若開關已開啟，請離開再進入「App 管理」，確認新版的權限。",
-                         "The new version may need approval. If the switch is already on, reopen App Management and check the new version."))
+                alert(tr(.reauthorize))
             }
         }
     }
     private var progressList: some View {
         VStack(spacing:0) {
             HStack {
-                Text(tr("項目","Item")).padding(.leading,56)
+                Text(tr(.item)).padding(.leading,56)
                 Spacer()
-                Text(tr("更新狀態","Update status")).frame(width:247,alignment:.leading)
+                Text(tr(.updateStatus)).frame(width:247,alignment:.leading)
             }.font(.system(size:16,weight:.bold)).padding(.horizontal,18).frame(height:43)
             separator
             ScrollView {
@@ -296,12 +293,12 @@ struct SteinView: View {
                                 PackageIcon(item:update.item,side:35)
                                 VStack(alignment:.leading,spacing:2) {
                                     Text(update.item.name).font(.system(size:16,weight:.semibold))
-                                    if let parents { Text(tr("隨 \(parents) 升級","Required by \(parents)")).font(.caption) }
+                                    if let parents { Text(tr(.requiredBy(parents))).font(.caption) }
                                     if !update.target.isEmpty { Text(update.item.version + " → " + update.target).font(.caption.monospacedDigit()) }
                                 }.lineLimit(2)
                                 Spacer()
                                 if model.pendingAuthorization == key {
-                                    Label(tr("等待管理員授權","Waiting for authorization"),systemImage:"lock.shield")
+                                    Label(tr(.waitingForAuthorization),systemImage:"lock.shield")
                                         .foregroundStyle(Color.bronze).font(.headline).frame(width:247,alignment:.leading)
                                 } else {
                                     statusLabel(status).frame(width:247,alignment:.leading)
@@ -327,22 +324,22 @@ struct SteinView: View {
                 HStack(spacing:12) {
                     VStack(alignment:.leading,spacing:3) {
                         Label(update.item.name,systemImage:"lock.shield").lineLimit(1).font(.headline)
-                        Text(tr("也可以點選 Dock 中的 SteinAskPass。","You can also click SteinAskPass in the Dock."))
+                        Text(tr(.dockHint))
                             .font(.callout).fixedSize(horizontal:false,vertical:true)
                     }
                     Spacer()
-                    Button(tr("重新顯示授權視窗","Show Authorization Window")) {
+                    Button(tr(.showAuthorization)) {
                         model.authorizationWindows.reveal()
                     }.buttonStyle(SteinButtonStyle(primary:true))
                 }.padding(.horizontal,16).padding(.vertical,9)
                     .background(Color.gold.opacity(0.17),in:RoundedRectangle(cornerRadius:8))
                     .padding(.horizontal,12).padding(.bottom,4)
             } else if model.batch.states.values.contains(.waiting) {
-                alert(tr("正在等待 App 與背景程序退出，最多 \(Policy.quitTimeoutText) 秒。","Waiting up to \(Policy.quitTimeoutText) seconds for apps and background processes to exit."))
+                alert(tr(.waitingForExit(Policy.quitTimeoutText)))
             } else if !model.updating && !model.batch.failures.isEmpty {
                 alert(model.batch.ids(.manual).isEmpty
-                      ? tr("請先處理上方的問題，再重試失敗項目。","Resolve the issues above before retrying failed items.")
-                      : tr("重試會略過需要 sudo 的項目，請另行在終端機更新。","Retry skips items requiring sudo. Update those separately in Terminal."))
+                      ? tr(.beforeRetry)
+                      : tr(.retryManual))
             }
         }.padding(.vertical,5)
     }

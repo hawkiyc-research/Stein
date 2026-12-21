@@ -115,9 +115,4 @@ public enum AskPass {
             name.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0)
                 || (97...122).contains($0) || "+_@.-/".utf8.contains($0) }
     }
-
-    public static func warning(chinese: Bool) -> String {
-        chinese ? "使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。"
-                : "If you cancel authorization, Homebrew may already have started removing the previous version or installing dependencies."
-    }
 }

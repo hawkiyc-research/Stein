@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 
 public enum CheckFrequency: String, CaseIterable, Codable, Sendable {
@@ -5,9 +6,9 @@ public enum CheckFrequency: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .daily: return tr("每天", "Daily")
-        case .weekly: return tr("每週", "Weekly")
-        case .monthly: return tr("每月", "Monthly")
+        case .daily: return tr(.daily)
+        case .weekly: return tr(.weekly)
+        case .monthly: return tr(.monthly)
         }
     }
 

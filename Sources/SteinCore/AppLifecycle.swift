@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 import Security
 
@@ -55,8 +56,7 @@ public enum AppSessions: Equatable, Sendable {
     }
 
     public static var caution: String {
-        tr("偵測到新的執行實例，或無法確認程式身分。已停止送出關閉要求，24 小時後再提醒。",
-           "A new instance appeared or the app could not be identified. No further quit requests will be sent. Stein will remind you in 24 hours.")
+        tr(.instanceChanged)
     }
 }
 

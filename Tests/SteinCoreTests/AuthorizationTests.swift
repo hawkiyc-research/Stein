@@ -1,3 +1,4 @@
+import SteinLocalization
 import XCTest
 import SteinAuthorization
 @testable import SteinCore
@@ -27,7 +28,7 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertEqual(env["SUDO_ASKPASS"],tool)
         XCTAssertEqual(env[AskPass.package],"fuse-t")
         XCTAssertEqual(env[AskPass.parent],String(getpid()))
-        XCTAssertEqual(env[AskPass.language],Language.isChinese ? "zh-Hant" : "en")
+        XCTAssertEqual(env[AskPass.language],Language.current.code)
         XCTAssertEqual(env.count,5)
         XCTAssertNoThrow(try job.finish())
     }
@@ -40,7 +41,7 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertEqual(forwarded["SUDO_ASKPASS"],tool)
         XCTAssertEqual(forwarded[AskPass.parent],String(getpid()))
         XCTAssertEqual(forwarded[AskPass.package],"fuse-t")
-        XCTAssertEqual(forwarded[AskPass.language],Language.isChinese ? "zh-Hant" : "en")
+        XCTAssertEqual(forwarded[AskPass.language],Language.current.code)
         let session = try XCTUnwrap(forwarded[AskPass.session])
         let channel = try XCTUnwrap(AuthorizationSignal.attach(session))
         channel.stop(.cancelled)
@@ -94,9 +95,25 @@ final class AuthorizationTests: XCTestCase {
         XCTAssertNil(AuthorizationSignal.attach(UUID().uuidString))
     }
 
-    func testCancellationWarningIsPresentInBothLanguages() {
-        XCTAssertEqual(AskPass.warning(chinese:true),"使用者取消授權時，Homebrew 可能已經開始移除舊版或安裝相依套件。")
-        XCTAssertTrue(AskPass.warning(chinese:false).contains("installing dependencies"))
+    func testAuthorizationLanguageAndCancellationWarning() throws {
+        let original = Language.current
+        defer { original.apply() }
+        let samples: [(Language, String, String)] = [
+            (.english, "en", "installing dependencies"), (.traditionalChinese, "zh-Hant", "安裝相依套件"),
+            (.spanish, "es", "instalar dependencias"), (.german, "de", "Abhängigkeiten zu installieren"),
+            (.french, "fr", "installer des dépendances"), (.japanese, "ja", "依存パッケージ")
+        ]
+        for (language, code, warning) in samples {
+            language.apply()
+            var env = [String:String]()
+            let session = try UpgradeAuthorization.configure(&env,args:args,validatedTool:tool)
+            XCTAssertNotNil(session)
+            XCTAssertEqual(env[AskPass.language], code)
+            XCTAssertEqual(Language.system.resolved(preferred: code), language)
+            XCTAssertTrue(tr(.authorizationWarning).contains(warning))
+            XCTAssertTrue(tr(.passwordInfo).contains("sudo"))
+            XCTAssertTrue(tr(.passwordInfo).contains("24"))
+        }
         XCTAssertFalse(AskPass.validateTool(tool))
         XCTAssertTrue(AskPass.isDescendant(getpid(),of:getppid()))
         XCTAssertFalse(AskPass.isDescendant(getppid(),of:getpid()))

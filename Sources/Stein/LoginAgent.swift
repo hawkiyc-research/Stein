@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 import ServiceManagement
 import SteinCore
@@ -12,15 +13,12 @@ struct LoginAgent {
         var text: String {
             switch self {
             case .approval:
-                return tr("請在「系統設定」允許 Stein 於背景執行。",
-                          "Allow Stein to run in the background in System Settings.")
+                return tr(.allowBackground)
             case .incomplete:
-                return tr("Stein 的登入服務檔案不完整，請重新安裝 Stein。",
-                          "Login service files are missing or invalid. Reinstall Stein.")
+                return tr(.invalidLoginFiles)
             case .unavailable(let detail):
                 let reason = detail.map { " (\($0))" } ?? ""
-                return tr("無法確認登入服務已註冊\(reason)。按此重試。",
-                          "Could not verify login registration\(reason). Click to retry.")
+                return tr(.loginNotVerified(reason))
             }
         }
     }

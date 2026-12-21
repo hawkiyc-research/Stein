@@ -1,3 +1,4 @@
+import SteinLocalization
 import XCTest
 import SteinCore
 
@@ -127,13 +128,44 @@ final class CheckScheduleTests: XCTestCase {
     }
 
     func testLanguageOverridesAndSystemFallback() {
-        for locale in ["zh-Hant-TW", "zh-Hans", "zh_CN", "ZH"] {
-            XCTAssertTrue(Language.system.usesChinese(preferred: locale))
-            XCTAssertFalse(Language.english.usesChinese(preferred: locale))
+        let samples: [(Language, [String])] = [
+            (.traditionalChinese, ["zh-Hant-TW", "zh-Hans", "zh_CN", "ZH"]),
+            (.spanish, ["es", "es-419", "es_MX"]), (.german, ["de-DE", "DE_at"]),
+            (.french, ["fr-FR", "fr_CA"]), (.japanese, ["ja", "ja-JP"]),
+            (.english, ["en-GB", "zhx", "frx", "it-IT", "ko", ""])
+        ]
+        let explicit = Language.allCases.filter { $0 != .system }
+        XCTAssertEqual(Set(samples.map(\.0)), Set(explicit))
+        for (expected, locales) in samples {
+            for locale in locales {
+                XCTAssertEqual(Language.system.resolved(preferred: locale), expected, locale)
+                for choice in explicit {
+                    XCTAssertEqual(choice.resolved(preferred: locale), choice)
+                }
+            }
         }
-        for locale in ["en-GB", "fr-FR", "ja", "zhx", ""] {
-            XCTAssertFalse(Language.system.usesChinese(preferred: locale))
-            XCTAssertTrue(Language.traditionalChinese.usesChinese(preferred: locale))
+    }
+
+    func testLanguageSwitchRefreshesLabelsAndInterpolations() {
+        let original = Language.current
+        defer { original.apply() }
+        let samples: [(Language, String, String, String)] = [
+            (.english, "Check for Updates", "Updated", "Updating Stein"),
+            (.traditionalChinese, "檢查更新", "更新完成", "正在更新 Stein"),
+            (.spanish, "Buscar actualizaciones", "Actualizado", "Actualizando Stein"),
+            (.german, "Nach Updates suchen", "Aktualisiert", "Stein wird aktualisiert"),
+            (.french, "Rechercher des mises à jour", "À jour", "Mise à jour de Stein"),
+            (.japanese, "アップデートを確認", "完了", "Stein をアップデート中")
+        ]
+        for (language, check, updated, updater) in samples {
+            language.apply()
+            XCTAssertEqual(tr(.checkUpdates), check)
+            XCTAssertEqual(UpdateStatus.verified.title, updated)
+            XCTAssertEqual(tr(.updatingStein), updater)
+            XCTAssertTrue(tr(.monitorCount(123)).contains("123"))
+            let question = tr(.dependencyQuestion("App A", "Lib B"))
+            XCTAssertTrue(question.contains("App A") && question.contains("Lib B"))
+            XCTAssertTrue(tr(.exitTimeout("90")).contains("90"))
         }
     }
 }

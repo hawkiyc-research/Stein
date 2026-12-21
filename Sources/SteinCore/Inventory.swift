@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 import Darwin
 
@@ -65,7 +66,7 @@ public struct Inventory: Sendable {
         for path in paths where FileManager.default.isExecutableFile(atPath: path + "/bin/brew") {
             return Inventory(prefix: URL(fileURLWithPath: path))
         }
-        throw SteinError(tr("找不到 Homebrew。請確認已安裝 Homebrew。", "Homebrew was not found in a standard installation prefix."))
+        throw SteinError(tr(.homebrewMissing))
     }
     private func entries(_ folder: URL) throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey],
@@ -76,7 +77,7 @@ public struct Inventory: Sendable {
         for (kind, name) in [(Kind.formula, "Cellar"), (.cask, "Caskroom")] {
             let path = prefix.appendingPathComponent(name)
             guard FileManager.default.fileExists(atPath: path.path) else {
-                if kind == .formula { throw SteinError(tr("無法讀取 Homebrew 套件目錄", "Cannot read the Homebrew Cellar")) }
+                if kind == .formula { throw SteinError(tr(.cannotReadCellar)) }
                 continue
             }
             for url in try entries(path) where try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
@@ -88,7 +89,7 @@ public struct Inventory: Sendable {
     public func component(_ component: SteinComponent) throws -> Item {
         let root = prefix.appendingPathComponent("Caskroom/" + component.rawValue)
         let item = try receipt(.cask,root)
-        guard item.component == component else { throw SteinError("Unexpected Stein tap") }
+        guard item.component == component else { throw SteinError(tr(.unexpectedTap)) }
         return item
     }
     public func read() async throws -> [Item] {
@@ -98,7 +99,7 @@ public struct Inventory: Sendable {
         }
         let final = try roots()
         guard Set(initial.map { $0.1 }) == Set(final.map { $0.1 }) else {
-            throw SteinError(tr("安裝清單正在變動，請重試。", "Installations changed during the scan. Please retry."))
+            throw SteinError(tr(.scanChanged))
         }
         return Item.sorted(items)
     }
@@ -112,14 +113,14 @@ public struct Inventory: Sendable {
         let folder = kind == .cask ? root.appendingPathComponent(".metadata") : current
         guard let url = folder?.appendingPathComponent("INSTALL_RECEIPT.json"),
               let receipt = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? Object else {
-            throw SteinError(tr("無法確認安裝紀錄", "Missing receipt") + " · " + name)
+            throw SteinError(tr(.missingReceipt) + " · " + name)
         }
         let source = receipt["source"] as? Object
         let tap = (source?["tap"] as? String) ?? kind.standardTap
         let parts = tap.components(separatedBy: "/")
-        guard parts.count == 2, parts.allSatisfy(Item.valid) else { throw SteinError("Invalid tap · " + name) }
+        guard parts.count == 2, parts.allSatisfy(Item.valid) else { throw SteinError(tr(.invalidTap) + name) }
         let version = (kind == .cask ? source?["version"] as? String : nil) ?? current?.lastPathComponent
-        guard let version, !version.isEmpty else { throw SteinError("Missing version · " + name) }
+        guard let version, !version.isEmpty else { throw SteinError(tr(.missingVersion) + name) }
         var dependencies = Set<String>()
         let runtime = receipt["runtime_dependencies"]
         let groups = runtime as? [String: [Object]] ?? ["formula": runtime as? [Object] ?? []]

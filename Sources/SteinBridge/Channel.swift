@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import SteinCore
 import SteinPermissions
@@ -6,12 +7,22 @@ package struct Transfer: Codable, Sendable {
     package let batch: BatchResult
     package let candidates: [Update]
     package let change: Update
-    package let chinese: Bool
+    // Protocol 1 peers from 0.5.0 only encode and read the Chinese flag.
+    private let chinese: Bool
+    private let languageCode: String?
+
+    package var language: Language {
+        guard let languageCode else { return chinese ? .traditionalChinese : .english }
+        return Language.system.resolved(preferred: languageCode)
+    }
+
     package init(batch: BatchResult, candidates: [Update], change: Update) {
         self.batch = batch
         self.candidates = candidates
         self.change = change
-        self.chinese = Language.isChinese
+        let language = Language.current
+        self.chinese = language == .traditionalChinese
+        self.languageCode = language.code
     }
 }
 
@@ -29,7 +40,7 @@ package final class Channel: Sendable {
     }
     private static let limit = 4 * 1024 * 1024
     private static var lost: SteinError {
-        SteinError(tr("Stein 與 SteinUpdater 交接失敗或逾時。","The Stein handoff failed or timed out."))
+        SteinError(tr(.handoffTimeout))
     }
     private init(_ fd: Int32, pid: pid_t) throws {
         guard fd >= 0 else { throw Self.lost }

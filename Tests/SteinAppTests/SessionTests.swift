@@ -1,3 +1,4 @@
+import SteinLocalization
 import XCTest
 import AppKit
 @testable import Stein
@@ -263,7 +264,7 @@ final class SessionTests: XCTestCase {
             XCTAssertEqual(group.owners.count,2)
             let message = Controller.quitMessage(item,approved:group)
             XCTAssertTrue(message.contains("2"))
-            XCTAssertTrue(message.contains(tr("90 秒","90 seconds")))
+            XCTAssertTrue(message.contains(tr(.exitTimeout(Policy.quitTimeoutText))))
             XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])
             let action = await controller.quit(item,approved:group)
             guard case .closed(let closed) = action else { return XCTFail("Round \(round) unconfirmed quit: \(action)") }

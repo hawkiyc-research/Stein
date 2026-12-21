@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import SwiftUI
 import OSLog
@@ -47,7 +48,7 @@ enum Screen: Equatable {
     var nextBackgroundCheck: Date? { timer?.isValid == true ? timer?.fireDate : nil }
     private let menuDefaults: UserDefaults
     private(set) var checks: CheckSchedule
-    @Published private(set) var usesChinese = Language.isChinese
+    @Published private(set) var interfaceLanguage = Language.current
     private var sleeping = false
     private var suspendedCheck: CheckedContinuation<Void, Never>?
     private var inFlight = false
@@ -378,9 +379,9 @@ enum Screen: Equatable {
                     if abortView { return }
                     let status = additions.count > 1 ? " · \(index + 1) / \(additions.count)" : ""
                     let monitor = await ask {
-                        PromptText(title: tr("偵測到新安裝的項目","New installation") + status,
-                            message: tr("是否要監控 \(item.name)？","Monitor \(item.name)?"),
-                            detail: item.argument + "   ·   " + item.version, negative: tr("不監控","Don’t Monitor"), positive: tr("監控","Monitor"))
+                        PromptText(title: tr(.newInstallation) + status,
+                            message: tr(.monitorQuestion(item.name)),
+                            detail: item.argument + "   ·   " + item.version, negative: tr(.dontMonitor), positive: tr(.monitor))
                     }
                     var edited = preferences
                     edited.record(item, monitor: monitor)
@@ -630,13 +631,13 @@ extension Controller {
 
     func configureMenu() {
         language.apply()
-        usesChinese = Language.isChinese
+        interfaceLanguage = Language.current
         for prompt in prompts { prompt.refreshLanguage() }
         let menu = NSMenu()
         let holder = menu.addItem(withTitle: "Stein", action: nil, keyEquivalent: "")
         let app = NSMenu(title: "Stein")
         holder.submenu = app
-        app.addItem(withTitle: tr("關於 Stein","About Stein"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: tr(.about), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
 
         func choices(_ title: String, _ options: [(String, String)], selected: String, action: Selector) {
@@ -650,13 +651,13 @@ extension Controller {
             app.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
         }
 
-        choices(tr("檢查更新頻率", "Update Check Frequency"), CheckFrequency.allCases.map { ($0.rawValue, $0.title) },
+        choices(tr(.frequency), CheckFrequency.allCases.map { ($0.rawValue, $0.title) },
                 selected: checks.frequency.rawValue, action: #selector(selectFrequency(_:)))
-        choices(tr("語言", "Language"), Language.allCases.map { ($0.rawValue, $0.title) },
+        choices(tr(.language), Language.allCases.map { ($0.rawValue, $0.title) },
                 selected: language.rawValue, action: #selector(selectLanguage(_:)))
         app.addItem(.separator())
-        app.addItem(withTitle: tr("關閉視窗", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        app.addItem(withTitle: tr("結束 Stein","Quit Stein"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: tr(.closeWindow), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        app.addItem(withTitle: tr(.quit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         NSApp.mainMenu = menu
     }
 

@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 
 /// Check the actual application directories, not just Launch Services registration strings.
@@ -43,8 +44,7 @@ public enum Installations {
                 let paths = distinct(roots + (running[id] ?? []) + candidates,id:id)
                 guard paths.count > 1 else { continue }
                 let list = paths.joined(separator:"\n")
-                return tr("偵測到同一 App 的多份安裝，已停止更新。請先確認下列位置。",
-                          "Multiple copies found. Update stopped. Check these locations first.")
+                return tr(.multipleCopies)
                     + "\n" + id + "\n" + list
             }
             return nil

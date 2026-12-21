@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import CoreServices
 import SteinCore
@@ -9,8 +10,7 @@ package struct Pair: Sendable {
     package let inventory: Inventory
 
     package static var invalid: SteinError {
-        SteinError(tr("無法確認 Stein 及 SteinUpdater 的安裝位置、簽章或版本。請結束程式後用 Homebrew 檢查安裝。",
-                      "Could not verify the locations, signatures or versions of Stein and SteinUpdater. Quit and check the Homebrew installation."))
+        SteinError(tr(.invalidPair))
     }
 
     package static var managed: Bool {
@@ -121,7 +121,7 @@ package final class HandoffLock {
         guard handle >= 0 else { throw Pair.invalid }
         guard flock(handle,LOCK_EX | LOCK_NB) == 0 else {
             close(handle)
-            throw SteinError(tr("Stein 正在交接更新。","A Stein update is already in progress."))
+            throw SteinError(tr(.alreadyUpdating))
         }
         fd = handle
     }

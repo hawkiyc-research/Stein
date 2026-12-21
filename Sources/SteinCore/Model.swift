@@ -1,5 +1,5 @@
+import SteinLocalization
 import Foundation
-import os
 
 public enum Kind: String, Codable, CaseIterable, Sendable {
     case formula, cask
@@ -63,41 +63,6 @@ public struct SteinError: LocalizedError, Sendable {
     public var errorDescription: String? { message }
 }
 
-public enum Language: String, CaseIterable, Sendable {
-    case english, traditionalChinese, system
-
-    public var title: String {
-        switch self {
-        case .english: return "English"
-        case .traditionalChinese: return "繁體中文"
-        case .system: return tr("跟隨系統", "Follow System")
-        }
-    }
-
-    public static func chinese(_ preferred: String) -> Bool {
-        preferred.split(whereSeparator: { $0 == "-" || $0 == "_" }).first?.lowercased() == "zh"
-    }
-
-    public func usesChinese(preferred: String) -> Bool {
-        switch self {
-        case .english: return false
-        case .traditionalChinese: return true
-        case .system: return Self.chinese(preferred)
-        }
-    }
-
-    // Both AppKit and background Homebrew tasks produce localized messages.
-    private static let active = OSAllocatedUnfairLock(initialState: chinese(Locale.preferredLanguages.first ?? "en"))
-    public static var isChinese: Bool { active.withLock { $0 } }
-
-    public func apply() {
-        let chinese = usesChinese(preferred: Locale.preferredLanguages.first ?? "en")
-        Self.active.withLock { $0 = chinese }
-    }
-}
-
-public func tr(_ zh: String, _ en: String) -> String { Language.isChinese ? zh : en }
-
 public enum Policy {
     public static let day: TimeInterval = 24 * 3600
     public static let quitTimeout: TimeInterval = 90
@@ -109,10 +74,10 @@ public enum Reminder: Int, CaseIterable, Sendable {
     case hour, tonight, day, version
     public var title: String {
         switch self {
-        case .hour: return tr("一小時後提醒我", "Remind me in 1 hour")
-        case .tonight: return tr("今天晚上 (20:00) 提醒我", "Remind me tonight (20:00)")
-        case .day: return tr("24 小時後提醒我", "Remind me in 24 hours")
-        case .version: return tr("下一版本更新時提醒我", "Remind me when a new version is available")
+        case .hour: return tr(.oneHour)
+        case .tonight: return tr(.tonight)
+        case .day: return tr(.oneDay)
+        case .version: return tr(.newVersion)
         }
     }
     public func deadline(at now: Date, calendar: Calendar = .current) -> Date? {

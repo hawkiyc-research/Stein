@@ -1,3 +1,4 @@
+import SteinLocalization
 #if DEBUG
 import AppKit
 import SwiftUI
@@ -67,17 +68,17 @@ import SteinCore
                 guard await quit.value.count == 2, model.prompts.isEmpty else { throw SteinError("Withdraw prompts") }
                 model.hide()
                 print("Process lookup, window close, 24h reminder, prompt withdrawal and Dock checks passed.")
-                let demo = [tr("繪圖工具 A","Drawing App A"), tr("轉檔工具 B","Converter B"),
-                            tr("共用套件 F","Shared library F")].enumerated().map { index, name in
+                let demo = [tr(.sampleDrawing), tr(.sampleConverter),
+                            tr(.sampleLibrary)].enumerated().map { index, name in
                     Update(Item(token:"example-\(index)",name:name,version:"1.0"),"1.1")
                 }
                 let group = QuitApproval(owners:Set([Int32(1),2].map {
                     AppInstance(pid:$0,started:now,path:"/Applications/abc.app",identifier:"abc",executable:"abc")
                 }))
                 let prompt = PromptWindow(offset:0) {
-                    PromptText(title:tr("程式正在執行","App in use"),message:tr("要關閉 abc 嗎？","Quit abc?"),
-                        detail:Controller.quitMessage(list[0].item,approved:group),negative:tr("稍後提醒","Remind Me Later"),
-                        positive:tr("關閉 App","Quit App"))
+                    PromptText(title:tr(.appInUse),message:tr(.quitQuestion("abc")),
+                        detail:Controller.quitMessage(list[0].item,approved:group),negative:tr(.remindLater),
+                        positive:tr(.quitApp))
                 }
                 if let content = prompt.window.contentView {
                     prompt.window.orderFrontRegardless()

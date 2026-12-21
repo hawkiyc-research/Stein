@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 import SteinAuthorization
 
@@ -43,7 +44,7 @@ struct UpgradeAuthorization {
         env[AskPass.session] = signal.id.uuidString
         env[AskPass.parent] = String(getpid())
         env[AskPass.package] = name
-        env[AskPass.language] = Language.isChinese ? "zh-Hant" : "en"
+        env[AskPass.language] = Language.current.code
         return Self(signal:signal)
     }
 
@@ -165,7 +166,7 @@ struct BrewProcess: Executing {
                     group.wait()
                     try authorization?.finish()
                     if let error = out.error ?? err.error { throw error }
-                    guard !out.exceeded else { throw SteinError(tr("Homebrew 輸出超過上限", "Homebrew output limit exceeded")) }
+                    guard !out.exceeded else { throw SteinError(tr(.outputLimit)) }
                     continuation.resume(returning: Output(code: process.terminationStatus, data: out.data,
                         errors: String(decoding: err.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)))
                 } catch { continuation.resume(throwing: error) }
@@ -218,7 +219,7 @@ public struct Homebrew: Sendable {
         if refresh {
             let response = try await process.run(["update"])
             if response.code != 0 {
-                combined.issues.append(tr("部分來源無法刷新，以下使用已取得的版本資訊。", "Some sources could not refresh. Using available metadata.") + "\n" + response.failure.message)
+                combined.issues.append(tr(.metadataFallback) + "\n" + response.failure.message)
             }
         }
         var batches: [[Item]] = []
@@ -268,20 +269,20 @@ public struct Homebrew: Sendable {
         for entry in entries {
             guard let item = batch.first(where: { $0.argument == entry.name || $0.token == entry.name }) else {
                 scan.checked = []
-                scan.issues.append(tr("無法核對套件", "Unmatched package") + " · " + entry.name)
+                scan.issues.append(tr(.unmatchedPackage) + " · " + entry.name)
                 continue
             }
             guard seen.insert(item.id).inserted else {
-                throw SteinError(tr("來源回傳重複項目，已停止檢查。", "Duplicate entry in Homebrew response."))
+                throw SteinError(tr(.duplicateEntry))
             }
             if item.pinned || entry.pinned == true {
-                scan.issues.append(item.name + tr(" 已鎖定版本", " is pinned"))
+                scan.issues.append(item.name + tr(.pinnedSuffix))
                 scan.checked.remove(item.id)
             } else if let version = entry.current_version, !version.isEmpty {
                 scan.updates.append(Update(item, version))
             } else {
                 scan.checked.remove(item.id)
-                scan.issues.append(item.name + tr(" 無法判斷版本", " · Unknown version"))
+                scan.issues.append(item.name + tr(.unknownVersion))
             }
         }
         return scan
@@ -321,7 +322,7 @@ public struct Homebrew: Sendable {
             }
             if !names.isEmpty {
                 guard names.count <= 100, names.allSatisfy(Item.valid) else {
-                    throw SteinError(tr("無法確認必要安裝範圍。", "Cannot verify the required installations."))
+                    throw SteinError(tr(.requiredInstallations))
                 }
                 let extra = try await process.run(["install", "--dry-run", "--formula"] + names)
                 guard extra.code == 0 else { throw extra.upgradeFailure }
@@ -337,30 +338,30 @@ public struct Homebrew: Sendable {
     }
     func verify(_ change: Update, installed: [Item]) async throws {
         guard let current = installed.first(where: { $0.id == change.id }) else {
-            throw SteinError(tr("找不到升級後的安裝紀錄", "Missing receipt after upgrade"))
+            throw SteinError(tr(.missingUpgradeReceipt))
         }
         if change.target != "latest" && change.target != "HEAD" && !change.target.isEmpty
             && current.version != change.target {
-            throw SteinError(tr("升級後版本不符", "Version mismatch after upgrade") + " · \(current.version) / \(change.target)")
+            throw SteinError(tr(.versionMismatch) + " · \(current.version) / \(change.target)")
         }
         if current.kind == .cask {
             let apps = change.item.paths.filter { $0.hasSuffix(".app") }
             for path in apps {
                 guard current.paths.contains(path), FileManager.default.fileExists(atPath: path),
                       let bundle = Bundle(url: URL(fileURLWithPath: path)), bundle.executableURL != nil else {
-                    throw SteinError(tr("無法確認 App 路徑", "Cannot verify app path") + " · " + path)
+                    throw SteinError(tr(.invalidAppPath) + " · " + path)
                 }
             }
         }
         let scan = try await check([current], refresh: false)
         guard scan.updates.isEmpty, scan.checked.contains(current.id) else {
-            throw SteinError(scan.issues.first ?? tr("仍有更新，無法確認成功。", "Update still pending after upgrade."))
+            throw SteinError(scan.issues.first ?? tr(.upgradePending))
         }
     }
 }
 
 enum Preview {
-    static let unsafe = SteinError(tr("升級預覽不完整或版本已改變，請重新檢查。", "Incomplete or changed upgrade plan. Check again."))
+    static var unsafe: SteinError { SteinError(tr(.unsafePlan)) }
     static func parse(_ text: String, root: Update, installed: [Item]) throws -> Plan {
         guard !root.item.pinned else { throw unsafe }
         let result = try changes(text, root: root, installed: installed, supplemental: false)

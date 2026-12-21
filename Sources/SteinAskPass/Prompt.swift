@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import Darwin
 import SteinAuthorization
@@ -32,6 +33,7 @@ import SteinAuthorization
 }
 
 @MainActor private class ActionButton: NSButton {
+    static let titleFont = NSFont.systemFont(ofSize:14,weight:.bold)
     var primary = false
     override func draw(_ dirtyRect: NSRect) {
         let highlight = primary && isEnabled
@@ -44,7 +46,7 @@ import SteinAuthorization
         path.stroke()
         if isHighlighted { NSColor.black.withAlphaComponent(0.18).setFill(); path.fill() }
         let text = NSAttributedString(string:title,attributes:[
-            .font:NSFont.systemFont(ofSize:14,weight:.bold),
+            .font:Self.titleFont,
             .foregroundColor:highlight ? Background.ink : Background.cream])
         text.draw(at:NSPoint(x:(bounds.width-text.size().width)/2,y:(bounds.height-text.size().height)/2))
     }
@@ -70,10 +72,10 @@ import SteinAuthorization
     let window = NSWindow(contentRect:NSRect(x:0,y:0,width:564,height:338),
                           styleMask:[.titled,.closable],backing:.buffered,defer:false)
     let field = NSSecureTextField(frame:NSRect(x:32,y:87,width:373,height:30))
-    let overlay = RevealView(frame:NSRect(x:32,y:87,width:373,height:30))
+    let overlay = RevealView(frame:.zero)
     let confirm = ActionButton(frame:NSRect(x:440,y:15,width:108,height:36))
 
-    init(item: String, chinese: Bool) {
+    init(item: String, language: Language) {
         super.init()
         window.title = "SteinAskPass · " + item
         window.isReleasedWhenClosed = false
@@ -98,7 +100,7 @@ import SteinAuthorization
         if icon.image == nil { icon.image = NSImage(contentsOfFile:"Design/SteinAskPass-D.png") }
         #endif
         contents.addSubview(icon)
-        label(chinese ? "授權 Homebrew 更新" : "Authorize Homebrew update",
+        label(language.text(.authTitle),
               frame:NSRect(x:93,y:293,width:451,height:30),color:Background.cream,font:.systemFont(ofSize:21,weight:.bold))
         let name = NSTextField(labelWithString:item)
         name.frame = NSRect(x:93,y:266,width:451,height:22)
@@ -107,29 +109,33 @@ import SteinAuthorization
         name.textColor = Background.gold
         name.font = .monospacedSystemFont(ofSize:15,weight:.semibold)
         contents.addSubview(name)
-        label(AskPass.warning(chinese:chinese),frame:NSRect(x:32,y:175,width:500,height:48),
+        label(language.text(.authorizationWarning),frame:NSRect(x:32,y:175,width:500,height:48),
               color:NSColor(srgbRed:0.56,green:0.1,blue:0.04,alpha:1),font:.systemFont(ofSize:14,weight:.bold))
-        label(chinese ? "請輸入目前 Mac 使用者的密碼，直接交給 sudo。取消後 24 小時再提醒。"
-                      : "Enter your Mac account password for sudo. If you cancel, Stein will remind you in 24 hours.",
+        label(language.text(.passwordInfo),
               frame:NSRect(x:32,y:125,width:500,height:47),color:Background.ink,font:.systemFont(ofSize:14))
-        field.placeholderString = chinese ? "Mac 登入密碼" : "Mac password"
+        field.placeholderString = language.text(.password)
         field.font = .systemFont(ofSize:15)
         field.bezelStyle = .roundedBezel
         field.appearance = NSAppearance(named:.aqua)
         field.delegate = self
         field.isAutomaticTextCompletionEnabled = false
-        let reveal = RevealButton(frame:NSRect(x:414,y:86,width:118,height:33))
-        reveal.title = chinese ? "按住顯示" : "Hold to show"
+        let revealTitle = language.text(.reveal)
+        let textWidth = (revealTitle as NSString).size(withAttributes:[.font:ActionButton.titleFont]).width
+        let width = max(118, ceil(textWidth) + 20)
+        let reveal = RevealButton(frame:NSRect(x:532-width,y:86,width:width,height:33))
+        reveal.title = revealTitle
+        field.frame.size.width = reveal.frame.minX - field.frame.minX - 9
+        overlay.frame = field.frame
         reveal.setButtonType(.momentaryPushIn)
         overlay.field = field
         overlay.isHidden = true
         reveal.overlay = overlay
         let cancel = ActionButton(frame:NSRect(x:320,y:15,width:108,height:36))
-        cancel.title = chinese ? "取消" : "Cancel"
+        cancel.title = language.text(.cancel)
         cancel.keyEquivalent = "\u{1b}"
         cancel.target = self
         cancel.action = #selector(cancelEntry)
-        confirm.title = chinese ? "確認" : "Confirm"
+        confirm.title = language.text(.confirm)
         confirm.primary = true
         confirm.keyEquivalent = "\r"
         confirm.target = self
@@ -213,7 +219,7 @@ import SteinAuthorization
     // This path captures an empty, noninteractive window. It never reads or sends input.
     @MainActor private static func preview(_ destination: String) -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let sample = Prompt(item:"fuse-t",chinese:Locale.preferredLanguages.first?.hasPrefix("zh") == true)
+        let sample = Prompt(item:"fuse-t",language: Language.current)
         sample.field.isEditable = false
         sample.field.isSelectable = false
         let window = sample.window
@@ -221,6 +227,11 @@ import SteinAuthorization
         window.displayIfNeeded()
         guard let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in:view.bounds)
         else { _exit(2) }
+        for button in view.subviews.compactMap({ $0 as? ActionButton }) {
+            let width = (button.title as NSString).size(withAttributes:[.font:ActionButton.titleFont]).width
+            guard width + 12 <= button.bounds.width else { _exit(5) }
+        }
+        guard sample.overlay.frame == sample.field.frame else { _exit(6) }
         view.cacheDisplay(in:view.bounds,to:bitmap)
         guard let data = bitmap.representation(using:.png,properties:[:]) else { _exit(3) }
         do { try data.write(to:URL(fileURLWithPath:destination),options:.withoutOverwriting) }
@@ -253,8 +264,8 @@ import SteinAuthorization
         }
         signal(SIGPIPE,SIG_IGN)
         let app = NSApplication.shared
-        let chinese = env[AskPass.language].map { $0 == "zh-Hant" }
-            ?? (Locale.preferredLanguages.first?.lowercased().hasPrefix("zh") == true)
+        let language = Language.system.resolved(preferred: env[AskPass.language]
+            ?? Locale.preferredLanguages.first ?? "en")
         guard let windows = PromptChannel(channel.id),
               app.activationPolicy() == .regular || app.setActivationPolicy(.regular) else {
             channel.stop(.unavailable)
@@ -264,11 +275,11 @@ import SteinAuthorization
         let commands = NSMenu(title:"SteinAskPass")
         menu.addItem(NSMenuItem())
         menu.items[0].submenu = commands
-        commands.addItem(withTitle:chinese ? "取消授權並結束 SteinAskPass" : "Cancel and Quit SteinAskPass",
+        commands.addItem(withTitle:language.text(.quitAskPass),
                          action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         app.mainMenu = menu
 
-        let prompt = Prompt(item:item,chinese:chinese)
+        let prompt = Prompt(item:item,language:language)
         app.delegate = prompt
         let front = windows.observeFront { [weak prompt] in
             guard let prompt, windows.waitingPID == getpid(), getppid() == parent,

@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 
 /// A single selection and reminder key, with separate Homebrew receipts and versions.
@@ -46,8 +47,7 @@ public enum SteinComponent: String, CaseIterable, Sendable {
               Set(components.map(\.id)).count == components.count,
               Set(components.map(\.item.prefix)).count == 1,
               components.allSatisfy({ $0.item.component != nil && !$0.item.pinned && validTarget($0) }) else {
-            throw SteinError(tr("Stein 元件、更新版本或鎖定狀態有變，請重新檢查。",
-                                "Check the Stein components, update versions and pins again."))
+            throw SteinError(tr(.checkComponents))
         }
     }
 }

@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import ServiceManagement
 import SteinPermissions
@@ -99,8 +100,7 @@ struct PermissionStatus: Equatable {
         let helper = await updaterProbe(false)
         try await client?.drain()
         guard helper == .allowed, login.check(registerIfMissing:false) == nil else {
-            throw SteinError(tr("請確認 SteinUpdater 的 App 管理與 Stein 的背景執行權限，再重試。",
-                                "Check SteinUpdater App Management and Stein background activity, then retry."))
+            throw SteinError(tr(.verifyPermissions))
         }
     }
 

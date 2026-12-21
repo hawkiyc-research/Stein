@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import SwiftUI
 import SteinBridge
@@ -80,7 +81,7 @@ guard Channel.invited else { exit(0) }
     }
 
     private func takeOver(_ pair: Pair, _ link: Channel, _ job: Transfer) async throws {
-        (job.chinese ? Language.traditionalChinese : .english).apply()
+        job.language.apply()
         let change = job.change
         guard change.item == (try pair.inventory.component(.application)),
               job.batch.states[change.id] == .working, job.batch.updates[change.id] == change,
@@ -93,12 +94,12 @@ guard Channel.invited else { exit(0) }
         try await link.send(.ready)
         guard case .commit = try await link.receive(), pair.matches(.application,pid:link.pid) else { throw Pair.invalid }
         busy = true
-        show(tr("正在等待 Stein 結束","Waiting for Stein to quit"),job:job)
+        show(tr(.waitingForStein),job:job)
         try await link.send(.received)
         try await Pair.waitForExit(pid:link.pid,component:.application,timeout:Policy.quitTimeout)
         var result = job.batch
         do {
-            show(tr("正在更新 Stein","Updating Stein"),job:job)
+            show(tr(.updatingStein),job:job)
             try await requirePermission()
             let brew = Homebrew(inventory:pair.inventory)
             try await brew.replace(change,by:.updater) {
@@ -115,7 +116,7 @@ guard Channel.invited else { exit(0) }
               (replacement.app.version == change.target && replacement.app.team == pair.app.team) ||
                 (replacement.app == pair.app && result.states[change.id]?.failure != nil) else { throw Pair.invalid }
         try Pair.requireIdle(.application)
-        show(tr("正在重新啟動 Stein","Reopening Stein"),job:job)
+        show(tr(.reopeningStein),job:job)
         guard let returned = try await reopen(replacement,pending:result.pendingReopens.count) else { return }
         try await returned.send(.result(Transfer(batch:result,candidates:job.candidates,change:change)))
         guard case .received = try await returned.receive() else { throw Pair.invalid }
@@ -133,16 +134,14 @@ guard Channel.invited else { exit(0) }
             catch {
                 guard Pair.processes(.application).isEmpty else { throw error }
                 let alert = NSAlert()
-                alert.messageText = tr("未能重新開啟 \(name)","Could not reopen \(name)")
+                alert.messageText = tr(.cannotReopen(name))
                 alert.informativeText = error.localizedDescription + "\n\n" +
-                    tr("請檢查「系統設定 → 隱私權與安全性」是否阻擋啟動。「重試開啟」只會重開程式，不會再執行更新。",
-                       "Check System Settings → Privacy & Security for a blocked launch. Retry Opening only launches the app. It does not repeat the update.")
+                    tr(.blockedLaunch)
                 if pending > 0 {
-                    alert.informativeText += "\n" + tr("若現在結束，請手動重開 \(pending) 個先前關閉的 App。",
-                                                        "If you quit now, reopen \(pending) previously closed apps manually.")
+                    alert.informativeText += "\n" + tr(.manualReopen(pending))
                 }
-                alert.addButton(withTitle:tr("重試開啟","Retry Opening"))
-                alert.addButton(withTitle:tr("結束更新工具","Quit Updater"))
+                alert.addButton(withTitle:tr(.retryOpening))
+                alert.addButton(withTitle:tr(.quitUpdater))
                 guard alert.runModal() == .alertFirstButtonReturn else { return nil }
             }
         }
@@ -151,8 +150,7 @@ guard Channel.invited else { exit(0) }
     private func requirePermission() async throws {
         guard await Management.read() == .allowed else {
             let name = SteinComponent.updater.displayName
-            throw SteinError(tr("請在「App 管理」允許 \(name)，再按「重試失敗項目」。",
-                               "Allow \(name) in App Management, then click Retry Failed Items."))
+            throw SteinError(tr(.approveAndRetry(name)))
         }
     }
 
@@ -179,9 +177,8 @@ guard Channel.invited else { exit(0) }
 
     private func failure(_ error: Error) {
         let alert = NSAlert()
-        alert.messageText = tr("未能完成 Stein 交接","Could not complete the Stein handoff")
-        alert.informativeText = error.localizedDescription + "\n" + tr("請確認 Homebrew 安裝狀態並手動重新開啟 Stein。",
-                                                                       "Check your Homebrew installation and reopen Stein manually.")
+        alert.messageText = tr(.handoffFailed)
+        alert.informativeText = error.localizedDescription + "\n" + tr(.verifyInstallation)
         alert.runModal()
     }
 }

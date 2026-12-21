@@ -55,16 +55,13 @@ final class ModelTests: XCTestCase {
         p.confirm([a,b], selection: [a.id])
         XCTAssertNil(p.nextDeadline)
     }
-    func testTonightAndLocales() {
+    func testTonightAndHourDeadlines() {
         var zone = Calendar(identifier: .gregorian)
         zone.timeZone = TimeZone(identifier: "Asia/Taipei")!
         let start = zone.date(from: DateComponents(year: 2026,month: 12, day: 18,hour: 19, minute: 59))!
         XCTAssertEqual(Reminder.tonight.deadline(at: start,calendar: zone),start.addingTimeInterval(60))
         XCTAssertNil(Reminder.tonight.deadline(at: start.addingTimeInterval(60),calendar: zone))
         XCTAssertEqual(Reminder.hour.deadline(at: start),start.addingTimeInterval(3600))
-        XCTAssertTrue(Language.chinese("zh-Hant-TW"))
-        XCTAssertTrue(Language.chinese("zh_CN"))
-        XCTAssertFalse(Language.chinese("ja-JP"))
     }
     func testLocalInventoryReadOnly() async throws {
         guard ProcessInfo.processInfo.environment["STEIN_LOCAL_CHECK"] == "1" else { throw XCTSkip("Local Homebrew inventory is opt-in") }

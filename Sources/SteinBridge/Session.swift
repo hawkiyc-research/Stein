@@ -1,3 +1,4 @@
+import SteinLocalization
 import AppKit
 import SteinCore
 import SteinPermissions
@@ -14,8 +15,7 @@ extension Pair {
 
     private static func conflict(_ component: SteinComponent, _ ids: [pid_t]) -> SteinError {
         let instances = component.displayName + " (PID " + ids.sorted().map(String.init).joined(separator:", ") + ")"
-        return SteinError(tr("偵測到另一個執行中的 \(instances)，已停止更新。",
-                             "Another instance of \(instances) is running. Update stopped."))
+        return SteinError(tr(.otherInstance(instances)))
     }
 
     @MainActor package static func waitForExit(pid: pid_t, component: SteinComponent, timeout: TimeInterval) async throws {
@@ -48,10 +48,9 @@ extension Pair {
             guard now < deadline else {
                 let name = "\(component.displayName) (PID \(pid))"
                 if exited {
-                    throw SteinError(tr("\(name) 已結束，但 macOS 的執行清單仍未確認清空，已停止更新。",
-                                        "\(name) exited, but the macOS running app list did not clear. Update stopped."))
+                    throw SteinError(tr(.staleInstance(name)))
                 }
-                throw SteinError(tr("等待 \(name) 結束逾時。","Timed out waiting for \(name) to exit."))
+                throw SteinError(tr(.quitTimeout(name)))
             }
             if exited && ids.isEmpty {
                 if clear { return }

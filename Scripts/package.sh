@@ -62,7 +62,7 @@ fi
 mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
 cp Packaging/SteinAskPass-Info.plist "$helper/Contents/Info.plist"
 cp Packaging/Info.plist "$contents/"
-for language in en zh-Hant zh-Hans; do
+for language in en zh-Hant zh-Hans es de fr ja; do
     folder="$contents/Resources/$language.lproj"
     mkdir -p "$folder"
     sourceLanguage="$language"

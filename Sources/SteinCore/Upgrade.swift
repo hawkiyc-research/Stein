@@ -1,3 +1,4 @@
+import SteinLocalization
 import Foundation
 
 public enum UpdateStatus: Codable, Equatable, Sendable {
@@ -5,15 +6,15 @@ public enum UpdateStatus: Codable, Equatable, Sendable {
     public var failure: String? { if case .failed(let text) = self { return text }; return nil }
     public var title: String {
         switch self {
-        case .preparing: return tr("檢查相依套件", "Checking dependencies")
-        case .waiting: return tr("等待關閉", "Waiting for exit")
-        case .working: return tr("正在更新", "Updating")
-        case .verified: return tr("更新完成", "Updated")
-        case .deferred: return tr("24 小時後提醒", "Remind in 24 hours")
-        case .nextVersion: return tr("下一版本提醒", "Next version")
-        case .protected: return tr("維持原版本", "Unchanged")
-        case .manual: return tr("需要 sudo 權限", "Requires sudo")
-        case .failed: return tr("更新失敗", "Failed")
+        case .preparing: return tr(.checkingDependencies)
+        case .waiting: return tr(.waitingForQuit)
+        case .working: return tr(.updating)
+        case .verified: return tr(.updated)
+        case .deferred: return tr(.remindTomorrow)
+        case .nextVersion: return tr(.nextVersion)
+        case .protected: return tr(.unchanged)
+        case .manual: return tr(.requiresSudo)
+        case .failed: return tr(.failed)
         }
     }
 }
@@ -84,20 +85,18 @@ public enum ExitOutcome: Equatable {
     public static func remaining(_ names: Set<String>, timedOut: Bool, mainExited: Bool = false) -> ExitOutcome {
         guard !names.isEmpty else { return timedOut ? .timedOut : .refused }
         let detail = names.sorted().joined(separator:"\n")
-        let reason = timedOut ? tr("關閉逾時。", "Quit timed out. ") : ""
+        let reason = timedOut ? tr(.timeoutPrefix) : ""
         let message = mainExited
-            ? tr("主程式已退出，以下子程序仍在執行。請正常結束後重試。",
-                 "The main app quit, but these processes are still running. Quit them normally and retry.")
-            : tr("以下程序仍在執行。請正常結束後重試。","These processes are still running. Quit them normally and retry.")
+            ? tr(.helpersRunning)
+            : tr(.processesRunning)
         return .blocked(reason + message + "\n" + detail)
     }
 
     public var message: String {
         switch self {
-        case .timedOut: return tr("\(Policy.quitTimeoutText) 秒內未能確認程式已退出，請檢查背景程序或未完成的操作。",
-                                  "Exit was not confirmed in \(Policy.quitTimeoutText) seconds. Check background processes or pending work.")
+        case .timedOut: return tr(.exitTimeout(Policy.quitTimeoutText))
         case .blocked(let reason), .residual(_,let reason): return reason
-        case .refused: return tr("無法安全關閉，請手動關閉再重試。", "Unable to quit safely. Close the app and retry.")
+        case .refused: return tr(.unsafeQuit)
         case .keepSessions: return AppSessions.caution
         case .stopped, .closed: return ""
         }
@@ -226,11 +225,11 @@ struct DependencyGraph {
                     return .success(nil)
                 }
                 guard receipt?.version == target.item.version else {
-                    throw SteinError(tr("安裝版本已變更，請重新檢查。", "Installation changed. Check again."))
+                    throw SteinError(tr(.installationChanged))
                 }
                 let preview = try await service.preview(target, installed: items)
                 guard !preview.changes.contains(where: { $0.item.reservedForHandoff }) else {
-                    throw SteinError(tr("需要由 Stein 安全交接更新。","Stein requires a separate handoff."))
+                    throw SteinError(tr(.separateHandoff))
                 }
                 return .success(preview)
             } catch { return .failure(error) }
@@ -327,14 +326,14 @@ struct DependencyGraph {
             do {
                 let next = try await service.preview(target, installed: installed)
                 guard next.root == target, Set(next.dependencies).isSubset(of: Set(plan.dependencies)) else {
-                    throw SteinError(tr("相依項目已變更，請重試以重新確認。", "Dependencies changed. Retry to review."))
+                    throw SteinError(tr(.dependenciesChanged))
                 }
                 plans[0] = next
                 let snapshot = installed
                 protect(try await refresh(), allowQuit: false)
                 guard plans.first?.root.id == target.id else { continue }
                 guard snapshot == installed else {
-                    throw SteinError(tr("安裝紀錄已變更，請重試。", "Installations changed. Retry."))
+                    throw SteinError(tr(.installationsChanged))
                 }
                 plans.removeFirst()
                 set(target, .working)
@@ -361,10 +360,8 @@ struct DependencyGraph {
                     let missing = current == nil || !target.item.paths.filter { $0.hasSuffix(".app") }
                         .allSatisfy { current?.paths.contains($0) == true && FileManager.default.fileExists(atPath:$0) }
                     let note = missing
-                        ? tr("已取消授權，無法確認原安裝仍完整。請檢查安裝狀態。",
-                             "Authorization cancelled. The original installation could not be confirmed. Check the installation.")
-                        : tr("已取消授權。Homebrew 可能已變更舊版或相依套件，請檢查安裝狀態。",
-                             "Authorization cancelled. Homebrew may have changed the previous version or dependencies. Check the installation.")
+                        ? tr(.cancelledUnconfirmed)
+                        : tr(.cancelledModified)
                     result.notices[target.id] = note
                     set(target,.deferred)
                     // Never implicitly retry the cancelled item through a later dependency.
