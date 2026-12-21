@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import OSLog
 import SteinCore
+import SteinBridge
 
 enum Screen: Equatable {
     case home, loading, picker, paused, checking, selection, reminder, progress, current, error, idle
@@ -10,7 +11,7 @@ enum Screen: Equatable {
         case .picker: return CGSize(width: 770, height: 645)
         case .selection: return CGSize(width: 740, height: 545)
         case .progress: return CGSize(width: 740, height: 576)
-        case .home: return CGSize(width: 652, height: 466)
+        case .home: return CGSize(width: 710, height: 552)
         case .paused: return CGSize(width: 560, height: 333)
         case .reminder: return CGSize(width: 550, height: 305)
         case .error: return CGSize(width: 620, height: 400)
@@ -26,7 +27,10 @@ enum Screen: Equatable {
     @Published var available: [Update] = []
     @Published var manualIDs = Set<String>()
     @Published var authorizationIDs = Set<String>()
-    var selectable: Set<String> { Set(available.map(\.id)).subtracting(manualIDs) }
+    var monitorRows: [ProductRow] { ProductRow.rows(installed) }
+    var updateRows: [ProductRow] { ProductRow.rows(installed,updates:available) }
+    var selectable: Set<String> { Set(updateRows.map(\.id)).subtracting(manualIDs) }
+    private var handingOff = false
     @Published var batch = BatchResult()
     @Published var warning = ""
     let permissions: PermissionMonitor
@@ -59,8 +63,12 @@ enum Screen: Equatable {
         menuDefaults = defaults
         checks = SchedulePreferences(defaults: defaults).load()
         self.permissions = permissions ?? .bundled()
+        #if STEIN_LAB
+        self.store = store ?? PreferenceFile(url:Lab.root.appendingPathComponent("monitoring.json"))
+        #else
         self.store = store ?? PreferenceFile(url:FileManager.default.urls(for:.applicationSupportDirectory, in:.userDomainMask)[0]
             .appendingPathComponent("Stein/monitoring.json"))
+        #endif
         super.init()
     }
 
@@ -80,7 +88,16 @@ enum Screen: Equatable {
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         center.addObserver(self, selector:#selector(activeSpaceChanged), name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
+        if Channel.invited {
+            Task { await receiveResult() }
+            return
+        }
+        guard (try? HandoffLock()) != nil else { NSApp.terminate(nil); return }
+        #if STEIN_LAB
+        Task { await startLab() }
+        #else
         startSession(background: CommandLine.arguments.contains("--background"))
+        #endif
     }
 
     func startSession(background: Bool) {
@@ -94,6 +111,7 @@ enum Screen: Equatable {
     private func loadSettings() {
         do {
             preferences = try store.load()
+            preferences.groupComponents()
             loadingError = false
             // Keep the first planned slot even if the Mac shuts down before it.
             if preferences.enabled { saveSchedule() }
@@ -107,9 +125,13 @@ enum Screen: Equatable {
         #if DEBUG
         if rendering { return }
         #endif
-        guard let main, !sleeping, !NSApp.isHidden, !main.isMiniaturized,
+        guard !handingOff, let main, !sleeping, !NSApp.isHidden, !main.isMiniaturized,
               screen != .idle, screen != .paused else { return }
-        permissions.start(mayRequest:preferences.enabled && (screen == .home || screen == .selection))
+        // A replacement can lose its grant even when both pre-upgrade checks passed.
+        // Let each new binary register from the result screen, without resuming a failed job.
+        let afterReplacement = screen == .progress && !updating &&
+            batch.updates.values.contains { $0.item.component != nil }
+        permissions.start(mayRequest:preferences.enabled && (screen == .home || screen == .selection || afterReplacement))
     }
     func applicationDidBecomeActive(_ notification: Notification) {
         showPendingWindows()
@@ -364,10 +386,14 @@ enum Screen: Equatable {
                 var edited = preferences
                 edited.reconcile(items)
                 if edited != preferences, !save(edited) { return }
-                let selected = items.filter { preferences.monitored?.contains($0.id) == true }
+                let selected = items.filter { preferences.monitored?.contains($0.productID) == true }
                 guard !selected.isEmpty else { hide(); return }
                 if manual { present(.checking) }
+                #if STEIN_LAB
+                let scan = try await Homebrew(inventory: inventory).check(selected,refresh:false)
+                #else
                 let scan = try await Homebrew(inventory: inventory).check(selected)
+                #endif
                 let now = Date()
                 checks.completed(at: now, failed: !scan.issues.isEmpty)
                 saveSchedule()
@@ -378,11 +404,14 @@ enum Screen: Equatable {
                     edited.removeResolved(checked: scan.checked, outstanding: scan.updates)
                     if edited != preferences, !save(edited) { return }
                 }
-                candidates = scan.updates
+                let incomplete = Set(selected.compactMap { item in
+                    item.component != nil && !scan.checked.contains(item.id) ? item.productID : nil
+                })
+                candidates = scan.updates.filter { !incomplete.contains($0.item.productID) }
                 available = edited.visible(candidates, manual: manual, now: now)
                 if !available.isEmpty {
-                    manualIDs = scan.manual
-                    authorizationIDs = scan.needsAuthorization
+                    manualIDs = Set(scan.manual.map(SteinComponent.productID))
+                    authorizationIDs = Set(scan.needsAuthorization.map(SteinComponent.productID))
                     checked = selectable
                     present(.selection)
                 } else if manual {
@@ -421,11 +450,11 @@ enum Screen: Equatable {
     private func beginUpgrade(retry: Bool) {
         guard !updating, !sleeping, preferences.enabled, permissions.canProceed,
               screen == (retry ? .progress : .selection) else { return }
-        let targets = retry ? batch.failures : available.filter { checked.contains($0.id) && !manualIDs.contains($0.id) }
+        let targets = retry ? batch.failures : available.filter { checked.contains($0.item.productID) && !manualIDs.contains($0.item.productID) }
         guard !targets.isEmpty else { return }
         if !retry {
             var edited = preferences
-            edited.deferUpdates(Set(available.map(\.id)).subtracting(checked), until:.day, candidates:candidates)
+            edited.deferUpdates(Set(available.map(\.item.productID)).subtracting(checked), until:.day, candidates:candidates)
             guard save(edited) else { return }
             batch = BatchResult()
         }
@@ -440,16 +469,110 @@ enum Screen: Equatable {
                 })
                 let previous = batch
                 let engine = Upgrade(brew: brew, ui: self, prior: previous)
-                let outcome = await engine.run(targets, monitored: preferences.monitored ?? [])
-                batch = outcome
-                updating = false
-                main?.standardWindowButton(.closeButton)?.isEnabled = true
-                var edited = preferences
-                outcome.saveDecisions(to: &edited, candidates: candidates, previous: previous)
-                guard save(edited) else { return }
-                if !outcome.needsAttention, outcome.ids(.verified).isEmpty, outcome.notices.isEmpty { hide() }
-            } catch { updating = false; showError(error) }
+                let ordinary = targets.filter { $0.item.component == nil }
+                let special = SteinComponent.order(targets.filter { $0.item.component != nil })
+                var result = await engine.run(ordinary, monitored:preferences.monitored ?? [],
+                                              holdReopens:special.contains { $0.item.component == .application })
+                if !special.isEmpty {
+                    for item in special { result.record(item,.preparing) }
+                    progress(result)
+                    do {
+                        handingOff = true
+                        try await permissions.drainForHandoff()
+                        try SteinComponent.paired(special)
+                        guard special.allSatisfy({ preferences.monitored?.contains($0.item.productID) == true }) else { throw Pair.invalid }
+                        let old = try await Pair.load(host:.application)
+                        try await old.checkCopies()
+                        guard await Management.read() == .allowed else { throw Pair.invalid }
+                        if let helper = special.first(where:{ $0.item.component == .updater }) {
+                            result.record(helper,.working)
+                            progress(result)
+                            try await brew.replace(helper,by:.application) {
+                                try Pair.requireIdle(.updater)
+                                guard old.matches(.application,pid:getpid()), old.updater.stillInstalled() else { throw Pair.invalid }
+                            }
+                            let updated = try await Pair.load(host:.application)
+                            guard updated.updater.version == helper.target, updated.app == old.app else { throw Pair.invalid }
+                            result.record(helper,.verified)
+                            progress(result)
+                        }
+                        if let change = special.first(where:{ $0.item.component == .application }) {
+                            result.record(change,.working)
+                            progress(result)
+                            var edited = preferences
+                            result.saveDecisions(to:&edited,candidates:candidates,previous:previous)
+                            try store.save(edited)
+                            preferences = edited
+                            try await handoff(Transfer(batch:result,candidates:candidates,change:change))
+                            return
+                        }
+                    } catch {
+                        for item in special where result.states[item.id] != .verified {
+                            result.record(item,.failed(error.localizedDescription))
+                        }
+                    }
+                }
+                await finish(result,previous:previous)
+            } catch { updating = false; handingOff = false; showError(error) }
         }
+    }
+
+    private func handoff(_ transfer: Transfer) async throws {
+        let pair = try await Pair.load(host:.application)
+        guard pair.updater.version == transfer.change.target, !sleeping else { throw Pair.invalid }
+        try Pair.requireIdle(.updater)
+        let link = try await Channel.launch(pair,to:.updater)
+        try await link.send(.prepare(transfer))
+        guard case .ready = try await link.receive(timeout:20000),
+              pair.matches(.updater,pid:link.pid), !sleeping else { throw Pair.invalid }
+        try await link.send(.commit)
+        guard case .received = try await link.receive() else { throw Pair.invalid }
+        // Only the verified handoff may pass the normal in-progress quit guard.
+        updating = false
+        NSApp.terminate(nil)
+    }
+
+    private func receiveResult() async {
+        do {
+            let pair = try await Pair.load(host:.application)
+            let link = try Channel.join(pair,from:.updater)
+            guard case .result(let job) = try await link.receive(),
+                  job.change.item.component == .application, job.batch.updates[job.change.id] == job.change,
+                  job.batch.states[job.change.id]?.failure != nil || pair.app.version == job.change.target else { throw Pair.invalid }
+            loadSettings()
+            guard !loadingError else { throw Pair.invalid }
+            permissions.registerLoginIfMissing()
+            candidates = job.candidates
+            batch = job.batch
+            updating = true
+            handingOff = true
+            present(.progress)
+            try await link.send(.received)
+            try? await Pair.waitForExit(pid:link.pid,component:.updater,timeout:6)
+            await finish(job.batch,previous:job.batch)
+        } catch {
+            updating = false
+            handingOff = false
+            if (try? HandoffLock()) == nil { NSApp.terminate(nil); return }
+            showError(error)
+        }
+    }
+
+    private func finish(_ outcome: BatchResult, previous: BatchResult) async {
+        var finished = outcome
+        await finished.restore(using:self)
+        batch = finished
+        updating = false
+        handingOff = false
+        main?.standardWindowButton(.closeButton)?.isEnabled = true
+        var edited = preferences
+        finished.saveDecisions(to:&edited,candidates:candidates,previous:previous)
+        guard save(edited) else { return }
+        if !finished.needsAttention, finished.ids(.verified).isEmpty, finished.notices.isEmpty { hide() }
+        else { resumeMonitoring() }
+        #if STEIN_LAB
+        Lab.record(finished)
+        #endif
     }
     func handleLater() {
         var edited = preferences

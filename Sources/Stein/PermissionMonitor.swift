@@ -3,31 +3,17 @@ import ServiceManagement
 import SteinPermissions
 import SteinCore
 
-enum AppManagement: Equatable, Sendable {
-    case checking, allowed, denied, undetermined, unavailable
+import SteinBridge
 
-    init(result: Int32) {
-        switch result {
-        case 0: self = .allowed
-        case 1: self = .denied
-        case 2: self = .undetermined
-        default: self = .unavailable
-        }
-    }
-
-    static func read() async -> Self {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos:.utility).async {
-                continuation.resume(returning: Self(result:stein_read_app_management()))
-            }
-        }
-    }
-}
+typealias AppManagement = Management
 
 struct PermissionStatus: Equatable {
     var management: AppManagement = .checking
     var login: LoginAgent.Notice?
-    var ready: Bool { management == .allowed && login == nil }
+    // A standalone ZIP has no self-update Cask. Missing components of a managed
+    // installation are reported as unavailable, never as an optional permission.
+    var updater: AppManagement?
+    var ready: Bool { management == .allowed && login == nil && (updater == nil || updater == .allowed) }
 }
 
 // Owned by the foreground session. Focus can move to Settings without ending the session.
@@ -40,6 +26,9 @@ struct PermissionStatus: Equatable {
 
     private var login: LoginAgent
     private let probe: @MainActor () async -> AppManagement
+    private let updaterProbe: @MainActor (Bool) async -> AppManagement?
+    private let client: UpdaterProbe?
+    private var explicitRequest = false
     private let request: () -> Bool
     private let interval: TimeInterval
     private var timer: Timer?
@@ -51,7 +40,11 @@ struct PermissionStatus: Equatable {
     private var pending: Action?
 
     init(login: LoginAgent, interval: TimeInterval = 1,
-         probe: @escaping @MainActor () async -> AppManagement, request: @escaping () -> Bool) {
+         probe: @escaping @MainActor () async -> AppManagement, request: @escaping () -> Bool,
+         client: UpdaterProbe? = nil,
+         updaterProbe: (@MainActor (Bool) async -> AppManagement?)? = nil) {
+        self.client = client
+        self.updaterProbe = updaterProbe ?? { await client?.sample(mayRequest:$0) }
         self.login = login
         self.interval = interval
         self.probe = probe
@@ -60,12 +53,12 @@ struct PermissionStatus: Equatable {
 
     static func bundled() -> PermissionMonitor {
         // Never launch an XCTest host, a preview executable or another app as a probe.
-        let bundled = Bundle.main.bundleIdentifier == "app.stein.Stein"
+        let bundled = Bundle.main.bundleIdentifier == SteinComponent.application.identifier
             && Bundle.main.bundleURL.pathExtension == "app"
         return PermissionMonitor(login:.bundled(), probe:{
             guard bundled else { return .unavailable }
             return await AppManagement.read()
-        }, request:{ bundled && stein_request_app_management() })
+        }, request:{ bundled && stein_request_app_management() },client:bundled ? UpdaterProbe() : nil)
     }
 
     deinit { timer?.invalidate() }
@@ -94,7 +87,26 @@ struct PermissionStatus: Equatable {
         refresh()
     }
 
+    func drainForHandoff() async throws {
+        stop()
+        let deadline = ContinuousClock.now.advanced(by:.seconds(12))
+        while reading {
+            guard ContinuousClock.now < deadline else { throw Pair.invalid }
+            try await Task.sleep(for:.milliseconds(50))
+        }
+        try await client?.drain()
+        // A normal batch can run for hours between consent and this handoff.
+        let helper = await updaterProbe(false)
+        try await client?.drain()
+        guard helper == .allowed, login.check(registerIfMissing:false) == nil else {
+            throw SteinError(tr("請確認 SteinUpdater 的 App 管理與 Stein 的背景執行權限，再重試。",
+                                "Check SteinUpdater App Management and Stein background activity, then retry."))
+        }
+    }
+
     func stop() {
+        client?.stop()
+        explicitRequest = false
         active = false
         timer?.invalidate()
         timer = nil
@@ -131,8 +143,14 @@ struct PermissionStatus: Equatable {
                 return
             }
             let value = await probe()
+            guard self.active, self.generation == session else { self.finishRead(); return }
+            // Each executable has a separate TCC record. One pending or denied
+            // decision must not prevent the other app from appearing in Settings.
+            let request = self.explicitRequest || self.mayRequest
+            self.explicitRequest = false
+            let updater = await self.updaterProbe(request)
             if self.active, self.generation == session {
-                self.receive(value, action:action)
+                self.receive(value, updater:updater, action:action)
             }
             self.finishRead()
         }
@@ -146,14 +164,15 @@ struct PermissionStatus: Equatable {
         }
     }
 
-    private func receive(_ value: AppManagement, action: Action?) {
-        let current = PermissionStatus(management:value, login:login.check(registerIfMissing:false))
+    private func receive(_ value: AppManagement, updater: AppManagement?, action: Action?) {
+        let current = PermissionStatus(management:value, login:login.check(registerIfMissing:false),updater:updater)
         if current != status { status = current }
         if !current.ready && pending != nil {
             // A revocation observed during an earlier read cancels a queued click too.
             pending = nil
             validating = false
         }
+        if value == .allowed { requested = false }
         if mayRequest && value == .undetermined { requestOnce() }
         if let action {
             validating = false
@@ -164,8 +183,18 @@ struct PermissionStatus: Equatable {
     private func requestOnce() {
         guard !requested else { return }
         requested = true
-        // If the request interface is missing, Settings still supports manual addition.
-        _ = request()
+        let submitted = request()
+        #if STEIN_LAB
+        Lab.note("main request submitted " + String(submitted))
+        #endif
+        if !submitted { requested = false }
+    }
+
+    func openUpdater() {
+        guard active else { return }
+        explicitRequest = true
+        refresh()
+        openManagement()
     }
 
     func openManagement() {

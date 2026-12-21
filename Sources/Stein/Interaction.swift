@@ -11,7 +11,7 @@ import OSLog
         let bounds = NSScreen.main?.visibleFrame ?? NSRect(x:0,y:0,width:1200,height:800)
         let target = NSSize(width:min(size.width,bounds.width-28), height:min(size.height,bounds.height-28))
         let window = NSWindow(contentRect:NSRect(origin: .zero,size:target),styleMask:style,backing:.buffered,defer:false)
-        window.title = "Stein"
+        window.title = Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Stein"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.backgroundColor = NSColor(srgbRed:0.02,green:0.21,blue:0.14,alpha:1)

@@ -38,9 +38,14 @@ struct LoginAgent {
     }
 
     static func bundled() -> Self {
+        #if STEIN_LAB
+        // Never register a test build with the user's login services.
+        return Self(hasPayload:{ true },status:{ .enabled },register:{})
+        #else
         let service = SMAppService.agent(plistName:label + ".plist")
         return Self(hasPayload:{ hasPayload(at:Bundle.main.bundleURL) },
                     status:{ service.status }, register:{ try service.register() })
+        #endif
     }
 
     let hasPayload: () -> Bool

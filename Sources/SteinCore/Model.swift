@@ -50,7 +50,7 @@ public struct Item: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-public struct Update: Hashable, Identifiable, Sendable {
+public struct Update: Codable, Hashable, Identifiable, Sendable {
     public let item: Item
     public let target: String
     public var id: String { item.id }
@@ -139,24 +139,30 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var configured: Bool { monitored != nil }
     public var nextDeadline: Date? { enabled ? deadlines.values.min() : nil }
     public init() {}
+    public mutating func groupComponents() {
+        // Preserve the old main-app choice. A formerly independent updater must never opt the user in.
+        known = known.filter { SteinComponent.productID($0) == $0 }
+        monitored = monitored?.filter { SteinComponent.productID($0) == $0 }
+        prune()
+    }
     public mutating func confirm(_ items: [Item], selection: Set<String>) {
-        known = Set(items.map(\.id))
-        monitored = selection.intersection(known)
+        known = Set(SteinComponent.rows(items).map(\.id))
+        monitored = Set(selection.map(SteinComponent.productID)).intersection(known)
         prune()
     }
     public func newItems(in items: [Item]) -> [Item] {
         guard enabled else { return [] }
-        return items.filter { !known.contains($0.id) }
+        return SteinComponent.rows(items).filter { !known.contains($0.id) }
     }
     public mutating func record(_ item: Item, monitor: Bool) {
-        guard enabled else { return }
+        guard enabled, item.component != .updater else { return }
         known.insert(item.id)
         if monitor { monitored?.insert(item.id) }
     }
     // Only reconcile a complete, successful inventory after resolving all new items.
     public mutating func reconcile(_ items: [Item]) {
         guard enabled else { return }
-        let installed = Set(items.map(\.id))
+        let installed = Set(SteinComponent.rows(items).map(\.id))
         known.formIntersection(installed)
         monitored?.formIntersection(installed)
         prune()
@@ -165,39 +171,47 @@ public struct Preferences: Codable, Equatable, Sendable {
         let keep = monitored ?? []
         deadlines = deadlines.filter { keep.contains($0.key) }
         waitingForVersion.formIntersection(keep)
-        baseline = baseline.filter { keep.contains($0.key) }
+        baseline = baseline.filter { keep.contains(SteinComponent.productID($0.key)) }
         if waitingForVersion.isEmpty { baseline.removeAll() }
     }
     public mutating func clear(_ ids: Set<String>) {
-        for id in ids { deadlines[id] = nil; waitingForVersion.remove(id) }
+        for id in ids.map(SteinComponent.productID) { deadlines[id] = nil; waitingForVersion.remove(id) }
         if waitingForVersion.isEmpty { baseline.removeAll() }
     }
     public mutating func deferUpdates(_ ids: Set<String>, until option: Reminder,
                                       candidates: [Update], now: Date = Date(), calendar: Calendar = .current) {
-        let affected = ids.intersection(monitored ?? [])
+        let affected = Set(ids.map(SteinComponent.productID)).intersection(monitored ?? [])
         guard !affected.isEmpty else { return }
         clear(affected)
         if option == .version {
             waitingForVersion.formUnion(affected)
-            baseline = Dictionary(uniqueKeysWithValues: candidates.filter { monitored?.contains($0.id) == true }.map { ($0.id, $0.target) })
+            baseline = Dictionary(uniqueKeysWithValues: candidates.filter { monitored?.contains($0.item.productID) == true }.map { ($0.id, $0.target) })
         } else {
             let date = option.deadline(at: now, calendar: calendar) ?? now.addingTimeInterval(Policy.day)
             for id in affected { deadlines[id] = date }
         }
     }
     public func visible(_ candidates: [Update], manual: Bool, now: Date = Date()) -> [Update] {
-        let eligible = candidates.filter { monitored?.contains($0.id) == true }
+        let eligible = candidates.filter { monitored?.contains($0.item.productID) == true }
         if manual { return eligible }
-        let due = eligible.filter { (deadlines[$0.id] ?? .distantPast) <= now }
+        let due = eligible.filter { (deadlines[$0.item.productID] ?? .distantPast) <= now }
         let changed = due.contains { update in
             guard let previous = baseline[update.id] else { return true }
             return previous != update.target && update.target != "latest"
                 && update.target.compare(previous, options: .numeric) != .orderedAscending
         }
-        return due.filter { !waitingForVersion.contains($0.id) || changed }
+        return due.filter { !waitingForVersion.contains($0.item.productID) || changed }
     }
     public mutating func removeResolved(checked: Set<String>, outstanding: [Update]) {
-        let resolved = checked.subtracting(outstanding.map(\.id))
+        var resolved = checked.subtracting(outstanding.map(\.id))
+        // An absent or failed second lookup cannot resolve the whole product.
+        let outstandingProducts = Set(outstanding.map { $0.item.productID })
+        resolved = resolved.filter { id in
+            let product = SteinComponent.productID(id)
+            guard !outstandingProducts.contains(product) else { return false }
+            guard product.hasSuffix("|cask|" + SteinComponent.tap + "|stein") else { return true }
+            return checked.contains(product) && checked.contains(product + "-updater")
+        }
         clear(resolved)
         for id in resolved { baseline[id] = nil }
     }

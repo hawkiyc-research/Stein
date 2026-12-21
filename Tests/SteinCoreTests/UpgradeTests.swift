@@ -117,6 +117,21 @@ final class UpgradeTests: XCTestCase {
         XCTAssertFalse(outcome.reopening)
     }
 
+    @MainActor func testHandoffRestoresOnlyTheClosedAppsOnceAfterTheResultReturns() async throws {
+        let ui = Operator()
+        ui.busy = [a.id,b.id]
+        ui.extraResults[a.id] = .closed(signedApp)
+        let held = await Upgrade(service:Store(),ui:ui).run(batch,monitored:monitor,holdReopens:true)
+        XCTAssertTrue(ui.restored.isEmpty)
+        XCTAssertEqual(held.pendingReopens.map(\.item.id),[a.id])
+        var returned = try JSONDecoder().decode(BatchResult.self,from:JSONEncoder().encode(held))
+        await returned.restore(using:ui)
+        XCTAssertTrue(returned.pendingReopens.isEmpty)
+        await returned.restore(using:ui)
+        XCTAssertEqual(ui.restored.map(\.item.id),[a.id])
+        XCTAssertEqual(ui.restored.first?.upgraded,true)
+    }
+
     @MainActor func testFailedDownloadRestoresOnlyOriginalAfterBandFAndNeverReplaysOnRetry() async {
         let ui = Operator()
         ui.exitResult = .closed(signedApp)

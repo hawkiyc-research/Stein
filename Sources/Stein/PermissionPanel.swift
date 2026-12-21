@@ -4,7 +4,7 @@ import SteinCore
 struct PermissionPanel: View {
     let status: PermissionStatus
     let count: Int
-    let openManagement, openLogin: () -> Void
+    let openManagement, openUpdater, openLogin: () -> Void
 
     static var unavailable: String {
         tr("無法確認 App 管理權限。請檢查系統設定，Stein 會再試一次。",
@@ -15,8 +15,8 @@ struct PermissionPanel: View {
         switch status.management {
         case .unavailable: return Self.unavailable
         case .undetermined:
-            return tr("在「隱私權與安全性」的「App 管理」中加入並允許 Stein。",
-                      "Add and enable Stein in Privacy & Security → App Management.")
+            return tr("在「隱私權與安全性」的「App 管理」中允許 Stein。",
+                      "Allow Stein in Privacy & Security → App Management.")
         default:
             return tr("允許 Stein 透過 Homebrew 更新你選取的 App。",
                       "Allow Stein to update the apps you select through Homebrew.")
@@ -29,6 +29,9 @@ struct PermissionPanel: View {
                   "Allow Stein to start at login and check for updates periodically.")
     }
 
+    private let appName = SteinComponent.application.displayName
+    private let helperName = SteinComponent.updater.displayName
+
     var body: some View {
         VStack(spacing:0) {
             HStack(spacing:10) {
@@ -40,9 +43,19 @@ struct PermissionPanel: View {
             }.frame(maxWidth:.infinity).frame(height:58)
                 .background(Color.gold.opacity(0.10))
             divider
-            row(icon:"lock.shield.fill", name:tr("App 管理權限","App Management"),
+            row(icon:"lock.shield.fill", name:appName + tr(" · App 管理"," · App Management"),
                 detail:managementDetail, allowed:status.management == .allowed,
                 failed:status.management == .unavailable, action:openManagement)
+            if let updater = status.updater {
+                divider
+                row(icon:"arrow.triangle.2.circlepath", name:helperName + tr(" · App 管理"," · App Management"),
+                    detail:updater == .unavailable
+                        ? tr("請確認 macOS 允許開啟 \(helperName)，並檢查 Homebrew 安裝。",
+                             "Check that macOS allows \(helperName) to open and verify its installation.")
+                        : tr("允許 \(helperName) 在 \(appName) 結束後更新主程式。",
+                             "Allow \(helperName) to update \(appName) after it quits."),
+                    allowed:updater == .allowed,failed:updater == .unavailable,action:openUpdater)
+            }
             divider
             row(icon:"clock.arrow.circlepath", name:tr("背景執行","Background Activity"),
                 detail:backgroundDetail, allowed:status.login == nil,

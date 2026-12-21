@@ -15,7 +15,7 @@ struct SteinView: View {
     private var picking: Bool { screen == .picker }
     private var title: String {
         switch screen {
-        case .home,.idle: return "Stein"
+        case .home,.idle: return Bundle.main.object(forInfoDictionaryKey:"CFBundleDisplayName") as? String ?? "Stein"
         case .loading: return tr("讀取安裝清單","Reading inventory")
         case .checking: return tr("正在檢查更新","Checking for updates")
         case .picker: return tr("監控項目選擇","Items to monitor")
@@ -30,8 +30,8 @@ struct SteinView: View {
     private var subtitle: String {
         switch screen {
         case .home: return tr("Homebrew 更新管理","Homebrew updates")
-        case .picker: return tr("已選取 \(model.checked.count) / \(model.installed.count) 個項目",
-                                "\(model.checked.count) of \(model.installed.count) selected")
+        case .picker: return tr("已選取 \(model.checked.count) / \(model.monitorRows.count) 個項目",
+                                "\(model.checked.count) of \(model.monitorRows.count) selected")
         case .selection: return tr("已選取 \(model.checked.count) 個項目","\(model.checked.count) selected")
         case .progress:
             if let key = model.pendingAuthorization, let current = model.batch.updates[key] {
@@ -70,7 +70,7 @@ struct SteinView: View {
         switch screen {
         case .home:
             PermissionPanel(status:permissions.status, count:model.preferences.monitored?.count ?? 0,
-                openManagement:permissions.openManagement, openLogin:permissions.openLogin)
+                openManagement:permissions.openManagement, openUpdater:permissions.openUpdater, openLogin:permissions.openLogin)
                 .id(model.usesChinese)
         case .paused:
             VStack(spacing:10) {
@@ -112,7 +112,7 @@ struct SteinView: View {
             primary(tr("檢查更新","Check for Updates"),model.checkManually).disabled(!model.preferences.enabled || !permissions.canProceed)
         case .picker,.selection:
             secondary(tr("全選","Select All")) {
-                model.checked = picking ? Set(model.installed.map(\.id)) : model.selectable
+                model.checked = picking ? Set(model.monitorRows.map(\.id)) : model.selectable
             }
             secondary(tr("全不選","Deselect All")) { model.checked = [] }
             Spacer()
@@ -161,18 +161,18 @@ struct SteinView: View {
                 LazyVStack(spacing:0) {
                     if picking {
                         ForEach(0..<4,id:\.self) { n in
-                            let group = model.installed.filter { $0.group == n }
+                            let group = model.monitorRows.filter { $0.item.group == n }
                             if !group.isEmpty {
                                 let label = [tr("應用程式與其他 Cask","Apps and other casks"),tr("直接安裝的 Formula","Requested formulae"),
                                              tr("相依套件","Dependencies"),tr("未分類","Unclassified")][n]
                                 Text(label + "  ·  \(group.count)").font(.system(size:13,weight:.bold))
                                     .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,22)
                                     .frame(height:28).background(Color.pine.opacity(0.09))
-                                ForEach(group) { item in row(item,nil) }
+                                ForEach(group) { row($0) }
                             }
                         }
                     } else {
-                        ForEach(model.available) { update in row(update.item,update.target) }
+                        ForEach(model.updateRows) { row($0) }
                     }
                 }
             }
@@ -184,7 +184,9 @@ struct SteinView: View {
         Text(text).lineLimit(1).minimumScaleFactor(0.7).frame(width:145,alignment:.trailing).help(text)
     }
     private var separator: some View { Rectangle().fill(Color.pine.opacity(0.75)).frame(height:1).padding(.horizontal,14) }
-    private func row(_ item: Item, _ target: String?) -> some View {
+    private func row(_ entry: ProductRow) -> some View {
+        let item = entry.item
+        let target = entry.latest
         let manual = !picking && model.manualIDs.contains(item.id)
         let marked = model.checked.contains(item.id) && !manual
         return VStack(spacing:0) {
@@ -205,13 +207,24 @@ struct SteinView: View {
                     }
                     Spacer(minLength:2)
                     column(item.version)
-                    if let target { column(target == "latest" ? tr("未提供版本號","Unversioned") : target) }
+                    if !picking { column(target == "latest" ? tr("未提供版本號","Unversioned") : target ?? tr("已是最新","Current")) }
                 }
                 .font(.system(size:picking ? 14 : 16,weight:.medium,design:.monospaced))
                 .padding(.horizontal,20).frame(height:picking ? 45 : 61).contentShape(Rectangle())
             }.buttonStyle(.plain).help(item.argument + " · " + item.version + (target.map{" → " + $0} ?? ""))
                 .disabled(manual)
                 .accessibilityValue(manual ? tr("需要 sudo 權限","Requires sudo") : marked ? tr("已勾選","Checked") : tr("未勾選","Unchecked"))
+            if let child = entry.updater {
+                HStack(spacing:12) {
+                    Image(systemName:"arrow.turn.down.right").accessibilityHidden(true)
+                    Text(SteinComponent.updater.displayName).fontWeight(.medium)
+                    Spacer()
+                    column(child.version)
+                    if !picking { column(entry.updaterLatest ?? tr("已是最新","Current")) }
+                }.padding(.leading,73).padding(.trailing,20).padding(.bottom,9)
+                    .font(.system(size:13,design:.monospaced)).foregroundStyle(Color.pine)
+                    .accessibilityElement(children:.combine)
+            }
             if manual { terminalInstructions(item) }
             if !picking && model.authorizationIDs.contains(item.id) {
                 Label(tr("需要 sudo 權限，更新時可能會要求輸入 Mac 密碼。",
@@ -240,10 +253,13 @@ struct SteinView: View {
         let status = permissions.status
         if !status.ready && status.management != .checking {
             HStack(spacing:10) {
-                Label(tr("更新前請確認權限","Check permissions before updating"),systemImage:"lock.fill")
+                Label(tr("請確認所列權限","Check the listed permissions"),systemImage:"lock.fill")
                 Spacer()
                 if status.management != .allowed {
                     Button(tr("App 管理","App Management"),action:permissions.openManagement)
+                }
+                if let value = status.updater, value != .allowed {
+                    Button(SteinComponent.updater.displayName,action:permissions.openUpdater)
                 }
                 if let notice = status.login, notice != .incomplete {
                     Button(notice == .approval ? tr("背景執行","Background") : tr("重試登錄","Retry Registration"),
@@ -256,6 +272,10 @@ struct SteinView: View {
                 .padding(.horizontal,14).padding(.vertical,4)
             if status.login == .incomplete || status.management == .unavailable {
                 alert(status.login == .incomplete ? LoginAgent.Notice.incomplete.text : PermissionPanel.unavailable)
+            } else if screen == .progress, model.batch.updates.values.contains(where:{ $0.item.component != nil }),
+                      status.management != .allowed || status.updater.map({ $0 != .allowed }) == true {
+                alert(tr("新版可能需要重新授權。若開關已開啟，請離開再進入「App 管理」，確認新版的權限。",
+                         "The new version may need approval. If the switch is already on, reopen App Management and check the new version."))
             }
         }
     }
@@ -301,7 +321,8 @@ struct SteinView: View {
                     }
                 }
             }
-            if !model.updating && !model.batch.failures.isEmpty { accessNotice }
+            if !model.updating && (!model.batch.failures.isEmpty ||
+                    model.batch.updates.values.contains(where:{ $0.item.component != nil })) { accessNotice }
             if let key = model.pendingAuthorization, let update = model.batch.updates[key] {
                 HStack(spacing:12) {
                     VStack(alignment:.leading,spacing:3) {

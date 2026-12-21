@@ -51,7 +51,18 @@ public struct Inventory: Sendable {
     private typealias Object = [String: Any]
     public init(prefix: URL) { self.prefix = prefix }
     public static func locate() throws -> Inventory {
-        for path in ["/opt/homebrew", "/usr/local"] where FileManager.default.isExecutableFile(atPath: path + "/bin/brew") {
+        #if STEIN_LAB
+        guard let path = Bundle.main.object(forInfoDictionaryKey:"SteinLabPrefix") as? String,
+              URL(fileURLWithPath:path).deletingLastPathComponent().deletingLastPathComponent().path == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path,
+              path.range(of:#"/stein-dual\.[a-zA-Z0-9]+/brew$"#,options:.regularExpression) != nil,
+              let physical = realpath(path,nil) else { throw SteinError("Invalid lab prefix") }
+        defer { free(physical) }
+        guard String(cString:physical) == path else { throw SteinError("Unexpected lab symlink") }
+        let paths = [path]
+        #else
+        let paths = ["/opt/homebrew", "/usr/local"]
+        #endif
+        for path in paths where FileManager.default.isExecutableFile(atPath: path + "/bin/brew") {
             return Inventory(prefix: URL(fileURLWithPath: path))
         }
         throw SteinError(tr("找不到 Homebrew。請確認已安裝 Homebrew。", "Homebrew was not found in a standard installation prefix."))
@@ -73,6 +84,12 @@ public struct Inventory: Sendable {
             }
         }
         return rows
+    }
+    public func component(_ component: SteinComponent) throws -> Item {
+        let root = prefix.appendingPathComponent("Caskroom/" + component.rawValue)
+        let item = try receipt(.cask,root)
+        guard item.component == component else { throw SteinError("Unexpected Stein tap") }
+        return item
     }
     public func read() async throws -> [Item] {
         let initial = try roots()

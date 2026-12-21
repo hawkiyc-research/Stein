@@ -1,6 +1,6 @@
 import Foundation
 
-public enum UpdateStatus: Equatable, Sendable {
+public enum UpdateStatus: Codable, Equatable, Sendable {
     case preparing, waiting, working, verified, deferred, nextVersion, protected, manual, failed(String)
     public var failure: String? { if case .failed(let text) = self { return text }; return nil }
     public var title: String {
@@ -18,7 +18,8 @@ public enum UpdateStatus: Equatable, Sendable {
     }
 }
 
-public struct BatchResult {
+public struct BatchResult: Codable, Sendable {
+    public private(set) var pendingReopens: [ReopenRequest] = []
     public internal(set) var states: [String: UpdateStatus] = [:]
     public internal(set) var updates: [String: Update] = [:]
     public internal(set) var parents: [String: Set<String>] = [:]
@@ -34,15 +35,29 @@ public struct BatchResult {
     public var failures: [Update] {
         order.compactMap { states[$0]?.failure == nil ? nil : updates[$0] }
     }
-    mutating func record(_ update: Update, _ status: UpdateStatus) {
+    package mutating func record(_ update: Update, _ status: UpdateStatus) {
         if updates[update.id] == nil { order.append(update.id) }
         updates[update.id] = update
         states[update.id] = status
     }
+    package mutating func queue(_ requests: [ReopenRequest]) { pendingReopens += requests }
+    @MainActor public mutating func restore(using ui: Interaction) async {
+        guard !pendingReopens.isEmpty else { return }
+        let requests = pendingReopens
+        pendingReopens.removeAll()
+        reopening = true
+        ui.progress(self)
+        for (id,warning) in await ui.reopen(requests) {
+            notices[id] = [notices[id],warning].compactMap { $0 }.joined(separator:"\n")
+        }
+        reopening = false
+        ui.progress(self)
+    }
     public func saveDecisions(to preferences: inout Preferences, candidates: [Update],
                               previous: BatchResult = BatchResult(), now: Date = Date()) {
         // A retry must not restart an unrelated item's 24-hour clock or version baseline.
-        preferences.clear(ids(.verified))
+        let unfinished = Set(updates.values.filter { states[$0.id] != .verified }.map { $0.item.productID })
+        preferences.clear(ids(.verified).filter { !unfinished.contains(SteinComponent.productID($0)) })
         preferences.deferUpdates(ids(.deferred).subtracting(previous.ids(.deferred)),
                                  until: .day, candidates: candidates, now: now)
         preferences.deferUpdates(ids(.nextVersion).subtracting(previous.ids(.nextVersion)),
@@ -213,7 +228,11 @@ struct DependencyGraph {
                 guard receipt?.version == target.item.version else {
                     throw SteinError(tr("安裝版本已變更，請重新檢查。", "Installation changed. Check again."))
                 }
-                return .success(try await service.preview(target, installed: items))
+                let preview = try await service.preview(target, installed: items)
+                guard !preview.changes.contains(where: { $0.item.reservedForHandoff }) else {
+                    throw SteinError(tr("需要由 Stein 安全交接更新。","Stein requires a separate handoff."))
+                }
+                return .success(preview)
             } catch { return .failure(error) }
         }
         for (target, preview) in zip(selected, prepared) {
@@ -364,7 +383,7 @@ struct DependencyGraph {
             }
         }
     }
-    public func run(_ selected: [Update], monitored: Set<String>) async -> BatchResult {
+    public func run(_ selected: [Update], monitored: Set<String>, holdReopens: Bool = false) async -> BatchResult {
         guard !selected.isEmpty else { return result }
         self.monitored = monitored
         if result.order.isEmpty { result.authorizedRoots = Set(selected.map(\.id)).intersection(monitored) }
@@ -388,14 +407,8 @@ struct DependencyGraph {
                 ReopenRequest(item:item, original:app, upgraded:result.states[item.id] == .verified)
             }
             closed.removeAll()
-            result.reopening = true
-            ui.progress(result)
-            let warnings = await ui.reopen(requests)
-            result.reopening = false
-            for (id,warning) in warnings {
-                result.notices[id] = [result.notices[id],warning].compactMap { $0 }.joined(separator:"\n")
-            }
-            ui.progress(result)
+            result.queue(requests)
+            if !holdReopens { var finished = result; await finished.restore(using:ui); result = finished }
         }
         return result
     }

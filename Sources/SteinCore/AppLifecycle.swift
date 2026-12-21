@@ -83,14 +83,14 @@ public struct QuitApproval: Equatable, Sendable {
 }
 
 /// Kept only for the current batch. Never replay command lines or open documents.
-public struct ClosedApp: Equatable, Sendable {
+public struct ClosedApp: Codable, Equatable, Sendable {
     public let path, identifier, executable: String
-    let build, version: String
-    let team: String?
+    package let build, version: String
+    package let team: String?
     let hash: Data
-    let signingID: String
+    package let signingID: String
 
-    private static func read(at path: String, verify: Bool) -> ClosedApp? {
+    package static func read(at path: String, verify: Bool) -> ClosedApp? {
         // Bundle caches Info.plist across an in-place upgrade. Read the on-disk metadata instead.
         let root = URL(fileURLWithPath:path, isDirectory:true)
         let plist = root.appendingPathComponent("Contents/Info.plist")
@@ -136,7 +136,7 @@ public struct ClosedApp: Equatable, Sendable {
 
     // Compare the running code with the signed file. An app name, a common identifier
     // prefix, or a matching executable name alone is never proof of ownership.
-    private func isRunningCode(_ pid: Int32) -> Bool {
+    package func isRunningCode(_ pid: Int32) -> Bool {
         var code: SecCode?
         var disk: SecStaticCode?
         var info: CFDictionary?
@@ -200,7 +200,7 @@ public enum LaunchDecision: Equatable {
     }
 }
 
-public struct ReopenRequest: Sendable {
+public struct ReopenRequest: Codable, Sendable {
     public let item: Item
     public let original: ClosedApp
     public let upgraded: Bool

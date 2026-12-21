@@ -104,6 +104,16 @@ struct BrewProcess: Executing {
                             "NO_INSTALL_CLEANUP", "NO_COLOR", "NO_ENV_HINTS", "NO_ASK", "NO_UPGRADE_QUIT_CASKS"] {
                     env["HOMEBREW_" + key] = "1"
                 }
+                #if STEIN_LAB
+                let root = binary.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                env["HOMEBREW_CACHE"] = root.appendingPathComponent("cache").path
+                env["XDG_CONFIG_HOME"] = root.appendingPathComponent("config").path
+                env["HOMEBREW_TEMP"] = root.appendingPathComponent("staging").path
+                env["HOMEBREW_LOGS"] = root.appendingPathComponent("logs").path
+                env["HOMEBREW_CASK_OPTS"] = "--appdir=" + root.appendingPathComponent("apps").path
+                env["HOMEBREW_NO_INSTALL_FROM_API"] = "1"
+                env["HOMEBREW_NO_SUDO"] = "1"
+                #endif
                 env["LC_ALL"] = "en_US.UTF-8"
                 env["GIT_TERMINAL_PROMPT"] = "0"
                 env["HOMEBREW_NO_EMOJI"] = "1"

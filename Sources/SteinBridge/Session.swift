@@ -1,0 +1,90 @@
+import AppKit
+import SteinCore
+import SteinPermissions
+
+extension Pair {
+    @MainActor package static func processes(_ component: SteinComponent) -> [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier:component.identifier).filter { !$0.isTerminated }
+    }
+
+    @MainActor package static func requireIdle(_ component: SteinComponent) throws {
+        guard processes(component).isEmpty else {
+            throw SteinError(tr("偵測到另一個執行中的實例，已停止更新。","Another instance is running. Update stopped."))
+        }
+    }
+
+    @MainActor package static func waitForExit(pid: pid_t, component: SteinComponent, timeout: TimeInterval) async throws {
+        let deadline = ContinuousClock.now.advanced(by:.seconds(timeout))
+        while kill(pid,0) == 0 || errno != ESRCH {
+            guard ContinuousClock.now < deadline else {
+                throw SteinError(tr("等待程式結束逾時。","Timed out waiting for the application to exit."))
+            }
+            try await Task.sleep(for:.milliseconds(100))
+        }
+        try requireIdle(component)
+    }
+}
+
+// A Launch Services instance has its own TCC identity. It serves read-only checks
+// for this foreground session and exits on EOF. It cannot become an installer.
+@MainActor package final class UpdaterProbe {
+    private var channel: Channel?
+    private var pair: Pair?
+    private var session = 0
+    // An ad hoc signed replacement may have a new TCC identity at the same path.
+    private var requested: ClosedApp?
+    private var lastPID: pid_t?
+    private var retryAfter = ContinuousClock.now
+    package init() {}
+
+    package func sample(mayRequest: Bool) async -> Management? {
+        guard Pair.managed else { stop(); return nil }
+        guard ContinuousClock.now >= retryAfter else { return .unavailable }
+        let generation = session
+        do {
+            if channel == nil {
+                let installed = try await Pair.load(host:.application)
+                guard session == generation else { return .unavailable }
+                let link = try await Channel.launch(installed,to:.updater)
+                lastPID = link.pid
+                guard session == generation else { link.finish(); return .unavailable }
+                channel = link
+                pair = installed
+            }
+            guard let channel, let pair, pair.matches(.updater,pid:channel.pid) else { throw Pair.invalid }
+            let shouldRequest = mayRequest && requested != pair.updater
+            try await channel.send(.probe(request:shouldRequest))
+            guard case .status(let value) = try await channel.receive(timeout:5000) else { throw Pair.invalid }
+            guard generation == session else { return .unavailable }
+            if shouldRequest && value == .undetermined { requested = pair.updater }
+            if value == .allowed { requested = nil }
+            return value
+        } catch {
+            #if STEIN_LAB
+            if generation == session, let root = try? Inventory.locate().prefix.deletingLastPathComponent() {
+                try? String(describing:error).write(to:root.appendingPathComponent("probe-error.log"),atomically:true,encoding:.utf8)
+            }
+            #endif
+            if generation == session {
+                stop()
+                retryAfter = .now.advanced(by:.seconds(3))
+            }
+            return .unavailable
+        }
+    }
+
+    package func stop() {
+        session += 1
+        channel?.finish()
+        channel = nil
+        pair = nil
+    }
+
+    package func drain() async throws {
+        stop()
+        if let pid = lastPID {
+            try await Pair.waitForExit(pid:pid,component:.updater,timeout:6)
+            lastPID = nil
+        }
+    }
+}

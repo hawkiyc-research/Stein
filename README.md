@@ -1,7 +1,7 @@
 > [!WARNING]
-> **目前 Stein 仍無法自我更新。請勿在 Stein 的更新清單中勾選並更新 Stein 本身。**
+> **Stein 0.4.0 及更早版本請勿在 App 內更新自己。0.5.0 起，透過 Homebrew 安裝兩個元件並授權，才能在 Stein 內更新。**
 >
-> **Stein cannot update itself yet. Do not update Stein from within the app.**
+> **For Stein 0.4.0 and earlier, quit and upgrade from Terminal. In-app upgrades require both Homebrew components and their permissions from 0.5.0 onward.**
 
 # Stein
 
@@ -9,7 +9,7 @@
 
 ## 繁體中文
 
-**[下載 Stein 0.4.0 · Apple 晶片版 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip)**　[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest) · [所有版本](https://github.com/hawkiyc-research/Stein/releases)
+**[下載最新正式版 · Apple 晶片版 ZIP](https://github.com/hawkiyc-research/Stein/releases/latest)**
 
 Stein 是 macOS 上的通用 Homebrew 更新管理工具，支援 Homebrew 安裝的 App、命令列工具和函式庫。即使你很少開啟某個 App，Stein 也能在背景替它檢查更新。**你決定長期監控哪些項目，也決定這次要安裝哪些更新。** 例如，你可以追蹤常用的看圖工具，先不追蹤開發專案使用的編譯器。若更新需要連帶變更未監控的相依套件，Stein 會先徵求你的同意。
 
@@ -29,13 +29,13 @@ Stein 是 macOS 上的通用 Homebrew 更新管理工具，支援 Homebrew 安�
 
 #### 透過 Homebrew 安裝
 
-使用 [hawkiyc-research 維護的第三方 Tap](https://github.com/hawkiyc-research/homebrew-tap)，就能用 Homebrew 管理 Stein 本身。執行下列指令後，從「應用程式」開啟 Stein。兩種安裝方式使用相同的發行檔，首次啟動時仍可能看到下方的 macOS 提示。
+使用 [hawkiyc-research 維護的第三方 Tap](https://github.com/hawkiyc-research/homebrew-tap)，就能用 Homebrew 管理 Stein 本身。執行下列指令後，從「應用程式」開啟 Stein。這條指令同時安裝兩個 Cask，只有主程式放在「應用程式」，首次啟動時仍可能看到下方的 macOS 提示。
 
 ```sh
-brew install --cask hawkiyc-research/tap/stein
+brew install --cask hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
 ```
 
-若先前已從 GitHub 安裝相同版本與組建的 Stein，確認來源後，等更新完成並按 ⌘Q 結束 Stein。改用 `brew install --cask --adopt hawkiyc-research/tap/stein` 讓 Homebrew 接管。若提示版本不符，先核對原有副本。
+若先前已從 GitHub 安裝相同版本與組建的 Stein，確認來源後，等更新完成並按 ⌘Q 結束 Stein。改用 `brew install --cask --adopt hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein` 讓 Homebrew 接管。若提示版本不符，先核對原有副本。
 
 #### 直接下載 ZIP
 
@@ -56,12 +56,14 @@ shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 
 > **首次開啟的 macOS 提示**
 >
-> 發行版使用臨時簽章（ad hoc），未經 Apple 公證。若 macOS 提示無法驗證開發者，請先確認下載來源與檔案。只有在確定信任這份 App 時，才於嘗試開啟後，到「系統設定 → 隱私權與安全性」向下捲動，找到 Stein 旁的「強制打開」，再確認「打開」。若系統指出有惡意軟體或檔案損毀，請停止安裝。詳見 [Apple 的安全開啟指引](https://support.apple.com/zh-tw/102445)。
+> Stein.app 和 SteinUpdater.app 各自使用臨時簽章，尚未經 Apple 公證。首次啟動或更新後，macOS 可能分別阻擋這兩個 App。若提示「Apple 無法驗證」，先按「完成」。確認來源可信且檔案與發行版相符後，前往「系統設定 → 隱私權與安全性」，在被攔下的 App 旁按「強制打開」，再確認「打開」。另一個 App 若被阻擋，請核對名稱後再操作一次。若系統指出含有惡意軟體或檔案已損毀，請停止安裝。 [Apple 安全開啟指引](https://support.apple.com/zh-tw/102445)
+>
+> 「強制打開」只處理啟動限制。請另行檢查兩個 App 的「App 管理」以及 Stein 的「背景執行」。若只有更新工具被擋，完成上述步驟後回到 Stein 查看燈號，再重試未完成的更新。
 
 ### 第一次使用
 
 1. 首次啟動會顯示「監控項目選擇」。勾選希望長期追蹤的項目，或用「全選」「全不選」調整，再按「確定」。首次設定若直接關閉視窗，下次開啟會再詢問。
-2. 儲存至少一項後會回到主畫面。依照「App 管理權限」和「背景執行」兩列的提示操作。看到兩個綠色「已允許」後，按「檢查更新」即可進行第一次手動檢查。
+2. 儲存至少一項後會回到主畫面。將列出的權限都設成綠色「已允許」，再按「檢查更新」。
 3. 想修改清單時，從「應用程式」或 Spotlight 重新開啟 Stein，按「選擇程式要監控的項目」。有勾選項目時，按「確定」會儲存清單並回到主畫面。
 4. 若要暫停監控，按「全不選」再按「確定」。關閉「已暫停監控」說明後，Stein 會在背景待命，暫停檢查更新與詢問新安裝項目。重新勾選並儲存至少一項即可恢復。
 
@@ -74,14 +76,15 @@ shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 
 ### 確認 App 管理權限與背景執行
 
-主畫面會分別顯示「App 管理權限」和「背景執行」。有監控項目且兩項均顯示綠燈時，才能按「檢查更新」。已允許的項目會保留說明並隱藏設定按鈕。
+主畫面會分別顯示「App 管理權限」和「背景執行」。有監控項目且所有列出的權限均顯示綠燈時，才能按「檢查更新」。已允許的項目會保留說明並隱藏設定按鈕。
 
-- **App 管理權限**讓 Stein 透過 Homebrew 更新你選取的 App。首次選好項目且尚未決定權限時，Stein 會向 macOS 請求授權。若沒有看到提示，按「開啟設定」，前往「隱私權與安全性 → App 管理」。若清單中沒有 Stein，請按「＋」加入「應用程式」裡的 Stein，再開啟開關。
+- **SteinUpdater 的 App 管理權限**適用於 Homebrew 版。兩個 App 會分別向 macOS 要求授權，不必手動加入清單。若尚未看到更新工具，先確認 macOS 允許它啟動，回到 Stein 後按該列的「開啟設定」。單獨下載的 Stein ZIP 不需要這個元件。
+- **App 管理權限**讓 Stein 透過 Homebrew 更新你選取的 App。首次選好項目後，若收到 macOS 提示，請選擇開啟系統設定並在「隱私權與安全性 → App 管理」允許對應的 App。
 - **背景執行**讓 Stein 在登入後定期檢查更新。手動開啟 Stein 時，程式會透過 [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) 檢查登入服務，若缺少登錄便嘗試註冊。若需要核准，按「開啟設定」前往「一般 → 登入項目」。手動停用後需由你重新允許。若無法確認註冊，可按「重試登錄」。若登入服務檔案不完整，請重新安裝完整的 `Stein.app`。
 - 登入服務負責在登入時啟動 Stein，完成後就會結束。持續檢查更新的是 Stein 主程式。
 - 部分 macOS 版本將這頁稱為「登入項目與延伸功能」。其中分為[登入時打開的項目與 App 背景活動](https://support.apple.com/zh-tw/guide/mac-help/mtusr003/mac)。Stein 透過背景服務 `SteinLogin` 啟動。請查看背景活動區的開關，無需再按「＋」加入主程式，否則登入時可能會打開主視窗。
 
-主畫面顯示時，兩項狀態約每秒更新一次。切換到「系統設定」也能看到燈號變化。退回背景、隱藏或最小化視窗及睡眠時都停止輪詢。退回背景後，更新檢查仍依排程執行。按「檢查更新」、「更新」或「重試失敗項目」時會再查一次。若權限不足或無法確認，按鈕會停用。恢復授權後請再按一次。
+主畫面顯示時，各列狀態約每秒更新一次。切換到「系統設定」也能看到燈號變化。退回背景、隱藏或最小化視窗及睡眠時都停止輪詢。退回背景後，更新檢查仍依排程執行。按「檢查更新」、「更新」或「重試失敗項目」時會再查一次。若權限不足或無法確認，按鈕會停用。恢復授權後請再按一次。
 
 ### 桌面與視窗
 
@@ -163,7 +166,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 | 看到的情況 | 建議處理方式 |
 | --- | --- |
-| 「檢查更新」反灰 | 確認監控數量大於零，並檢查兩列權限。若剛變更權限，依照 macOS 提示完整結束再重開 Stein。 |
+| 「檢查更新」反灰 | 確認監控數量大於零，並檢查各列權限。若剛變更權限，依照 macOS 提示完整結束再重開 Stein。 |
 | 清單少了一個 App | 確認是由 Stein 選用的 Homebrew 安裝。可用 `brew --prefix` 和 `brew list --versions` 核對。若裝有兩套 Homebrew，請對照上方的搜尋順序。 |
 | 已關閉要更新的 App 視窗，Stein 仍在等待 | App 可能仍有背景程序。查看 Stein 列出的名稱和 PID，先處理儲存提示，再正常退出 App 或相關工具。 |
 | 更新卡在「等待管理員授權」 | 在進度頁按「重新顯示授權視窗」，或點 Dock 的 SteinAskPass。 |
@@ -173,10 +176,13 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 ### 更新 Stein 或解除安裝
 
-**透過 Homebrew 安裝的 Stein**　請在監控清單中取消勾選 Stein 本身。等這批更新完成後按 ⌘Q 完全結束 Stein，再執行下列指令，完成後重新開啟。若要移除，請先停用背景活動並結束 Stein，再執行 `brew uninstall --cask hawkiyc-research/tap/stein`。保留設定時請省略 `--zap`。
+**透過 Homebrew 安裝的 Stein**　從 0.5.0 起，「監控項目」和「選擇更新」把 SteinUpdater 列在 Stein 下方。只要勾選 Stein 即可一起監控、更新或延後提醒。Stein 會先處理其他軟體，再請 Homebrew 升級已退出的 SteinUpdater。新版 SteinUpdater 確認授權並接手後，才會讓 Stein 結束、透過 Homebrew 升級 Stein，最後重新開啟 Stein 顯示整批結果。直接啟動 SteinUpdater 不會執行更新。
+
+新版的臨時簽章可能改變。即使舊開關仍亮著，macOS 也可能要求重新授權。若 SteinUpdater 已更新而 Stein 暫停，請在「系統設定」返回上一頁再進入「App 管理」，確認新版 SteinUpdater 的開關已開啟，再回到 Stein 按「重試失敗項目」。已完成的元件不會重裝。若無法重新開啟，請在終端機檢查兩個 Cask 的安裝狀態。從 0.4.0 或更早的 Homebrew 版首次升級時，請先等整批完成並按 ⌘Q 完全結束 Stein，依序執行以下指令。移除時先停用背景活動並結束程式，再執行 `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`。省略 `--zap` 可保留設定。
 
 ```sh
 brew update
+brew install --cask hawkiyc-research/tap/stein-updater
 brew upgrade --cask hawkiyc-research/tap/stein
 ```
 
@@ -195,6 +201,8 @@ swift build
 swift test
 bash Scripts/package.sh
 ```
+
+建置會產生兩個獨立的 App 與 ZIP。若要測試交接，在相鄰目錄準備同版的 `homebrew-tap`，執行 `bash Scripts/test-handoff.sh`。此測試需要已登入的 macOS 圖形環境、可複製的 Homebrew Git 安裝及兩個 Lab 測試身分的「App 管理」授權。測試會下載 Homebrew 資料，在 `~/Applications/stein-dual.*` 內使用獨立的 Homebrew，建置檔則放在 `/private/tmp/stein-dual.*`。測試版以模擬的登入服務狀態避免新增登入項目。兩個測試 App 都會向 macOS 要求實際的「App 管理」授權。測試完成後，請結束測試 App、移除兩個 Lab 的授權並清理測試目錄。
 
 請使用封裝完成的 `dist/Stein.app`。單獨執行 `swift build` 產生的程式缺少完整 App 內的登入、授權與資源配置。建置腳本會封裝及驗證簽章，安裝時再自行將 App 拖入「應用程式」。可透過 `STEIN_SIGN_IDENTITY` 指定簽署身分，以 `STEIN_BUILD_JOBS` 調整建置平行度。執行時以 `STEIN_WORKERS` 限制盤點與查詢的並行度，實際數量另受 CPU、可用記憶體及服務上限限制。共用 Homebrew 目錄的升級循序執行。
 
@@ -228,7 +236,7 @@ STEIN_LOCAL_CHECK=1 swift test
 
 ## English
 
-**[Download Stein 0.4.0 · Apple silicon ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.4.0/Stein-0.4.0.zip)** · [Latest release](https://github.com/hawkiyc-research/Stein/releases/latest) · [All releases](https://github.com/hawkiyc-research/Stein/releases)
+**[Download the latest stable release · Apple silicon ZIP](https://github.com/hawkiyc-research/Stein/releases/latest)**
 
 Stein is a universal update manager for Homebrew-installed apps, command-line tools and libraries on macOS. It checks for updates in the background even when the apps you track are closed. **Choose what to monitor, then decide what to install each time.** You can keep an image viewer up to date while leaving a compiler off your watch list. If an upgrade needs to change an unmonitored dependency, Stein asks first.
 
@@ -248,13 +256,13 @@ These previews show Stein 0.3.6 with sample data. Click an image to enlarge it.
 
 #### Install with Homebrew
 
-Use the [third-party tap maintained by hawkiyc-research](https://github.com/hawkiyc-research/homebrew-tap) to manage Stein itself through Homebrew. Run the command below and open Stein from Applications. Both installation methods use the same release archive. See the macOS first-launch note below.
+Use the [third-party tap maintained by hawkiyc-research](https://github.com/hawkiyc-research/homebrew-tap) to manage Stein itself through Homebrew. Run the command below and open Stein from Applications. This single command installs both casks. Only Stein appears in Applications. See the macOS first-launch note below.
 
 ```sh
-brew install --cask hawkiyc-research/tap/stein
+brew install --cask hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
 ```
 
-If you installed the same version and build from GitHub, check its origin, wait for updates to finish and quit Stein with ⌘Q. Use `brew install --cask --adopt hawkiyc-research/tap/stein` instead to adopt that copy. If Homebrew reports a mismatch, check the existing installation before proceeding.
+If you installed the same version and build from GitHub, check its origin, wait for updates to finish and quit Stein with ⌘Q. Use `brew install --cask --adopt hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein` instead to adopt that copy. If Homebrew reports a mismatch, check the existing installation before proceeding.
 
 #### Download the ZIP directly
 
@@ -275,12 +283,14 @@ shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 
 > **If macOS blocks the first launch**
 >
-> The release builds are signed ad hoc and have not been notarized by Apple. If macOS cannot verify the developer, check the download source and file first. Only if you trust this copy, go to **System Settings → Privacy & Security** after the first launch attempt, scroll to Stein, click **Open Anyway** and confirm **Open**. Stop if macOS reports malware or damage. See [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445).
+> Stein.app and SteinUpdater.app are signed ad hoc and have not been notarized by Apple. macOS may block each separately at first launch or after an update. If Apple cannot verify the app, click Done. Check the source and release files. Only if you trust that copy, go to System Settings → Privacy & Security, click Open Anyway next to the blocked app and confirm Open. If the other app is blocked, check its name and repeat. Stop if macOS reports malware or damage. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+>
+> Open Anyway only affects launching the app. Check App Management separately for both apps, and Background Activity for Stein. If only the companion was blocked, return to Stein, check the indicators and retry unfinished updates.
 
 ### First launch
 
 1. In **Items to monitor**, select the items you want to track. Use **Select All** or **Deselect All** as needed, then click **OK**. Closing this window before the first confirmation leaves setup pending for the next launch.
-2. Saving one or more items takes you home. Follow the instructions under **App Management** and **Background Activity**. When both indicators are green and read **Allowed**, click **Check for Updates** for your first manual check.
+2. Save at least one item to return home. When all listed permissions show a green Allowed indicator, click Check for Updates.
 3. To edit your list later, reopen Stein from Applications or Spotlight and click **Select Items to Monitor**. With at least one item selected, click **OK** to save and return home.
 4. To pause, choose **Deselect All** and click **OK**. Dismiss **Monitoring paused**. Stein stays idle in the background, suspending checks and prompts about new installations until you save at least one item again.
 
@@ -293,14 +303,15 @@ Open Stein and choose **Stein** in the macOS menu bar. A checkmark identifies ea
 
 ### Checking App Management and background activity
 
-The home window shows App Management and Background Activity separately. Check for Updates requires at least one monitored item and two green indicators. Each approved row keeps its description and hides its settings button.
+The home window shows App Management and Background Activity separately. Check for Updates requires at least one monitored item and green indicators for all listed permissions. Each approved row keeps its description and hides its settings button.
 
-- **App Management** lets Stein update selected apps through Homebrew. When you first select items and no decision is on file, Stein requests permission from macOS. If no prompt appears, click Open Settings and go to Privacy & Security → App Management. If Stein is missing, use the plus button to add Stein from Applications and enable it.
+- **App Management for SteinUpdater** applies to Homebrew installations. Both apps request permission automatically. If the updater is missing, confirm macOS allows it to launch, return to Stein and click Open Settings on its row. Standalone ZIP installations do not require this component.
+- **App Management** lets Stein update the selected apps through Homebrew. After saving your first selection, follow the macOS prompts to open System Settings and allow the named apps under Privacy & Security → App Management.
 - **Background Activity** lets Stein check periodically after login. Opening Stein manually checks the login agent through [SMAppService](https://developer.apple.com/documentation/servicemanagement/smappservice) and attempts registration if missing. Click Open Settings to go to General → Login Items if approval is required. Only you can re-enable an item you disabled. Use Retry Registration if registration is unconfirmed. If login files are missing or invalid, reinstall the complete `Stein.app` bundle.
 - The login agent starts Stein at login and then exits. The main app handles ongoing checks.
 - Depending on your macOS version, this page may be called **Login Items & Extensions**. It separates [Open at Login and App Background Activity](https://support.apple.com/guide/mac-help/mtusr003/mac). Stein starts through its background agent, `SteinLogin`. Check the background activity section. Adding the main app with the plus button is unnecessary and may open its home window at login.
 
-While the home window is visible, both indicators refresh about once a second, even while you work in System Settings. Polling stops when Stein returns to the background, is hidden or minimized, or the Mac sleeps. Scheduled background checks continue independently. Check for Updates, Update and Retry Failed Items each recheck access before starting. If either permission is missing or unconfirmed, the actions stay disabled. Click again after restoring access.
+While the home window is visible, all indicators refresh about once a second, even while you work in System Settings. Polling stops when Stein returns to the background, is hidden or minimized, or the Mac sleeps. Scheduled background checks continue independently. Check for Updates, Update and Retry Failed Items each recheck access before starting. If any required permission is missing or unconfirmed, the actions stay disabled. Click again after restoring access.
 
 ### Desktops and windows
 
@@ -382,7 +393,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 
 | Symptom | What to check |
 | --- | --- |
-| Check for Updates is disabled | Select at least one item and check both indicators. If macOS requested a restart, quit Stein completely and open it again. |
+| Check for Updates is disabled | Select at least one item and check each indicator. If macOS requested a restart, quit Stein completely and open it again. |
 | An app is missing from the list | Check `brew --prefix` and `brew list --versions`. On a Mac with two Homebrew installations, compare the prefix with Stein’s search order above. |
 | An app window closed but the update is still waiting | A helper may still be running. Look up the reported name and PID in Activity Monitor, resolve save prompts and quit the app or helper normally. |
 | Waiting for authorization | Click **Show Authorization Window** on the progress screen or click SteinAskPass in the Dock. |
@@ -392,10 +403,13 @@ If the problem persists, open a [GitHub issue](https://github.com/hawkiyc-resear
 
 ### Updating or removing Stein
 
-**Homebrew installations** — Leave Stein unchecked in its own monitoring list. Wait for the batch to finish, quit Stein with ⌘Q, run the commands below and reopen Stein. To remove it, disable background activity, quit Stein and run `brew uninstall --cask hawkiyc-research/tap/stein`. Omit `--zap` to keep your settings.
+**Homebrew installations** — Starting with 0.5.0, SteinUpdater appears under Stein in the monitoring and update lists. Select Stein once to track, upgrade or defer the pair. Stein finishes other items first, then asks Homebrew to upgrade the stopped companion. Once the new SteinUpdater has verified its permission and accepted the handoff, Stein quits. SteinUpdater uses Homebrew to upgrade Stein and reopens it with the batch results. Launching SteinUpdater by itself does nothing.
+
+An ad hoc signature can change with each release. macOS may request fresh approval even when the previous switch still looks enabled. If SteinUpdater upgraded but Stein stopped, leave and reopen App Management in System Settings, allow the new SteinUpdater, then click **Retry Failed Items** in Stein. Completed components are left in place. If Stein cannot reopen, inspect both casks in Terminal. To migrate from a Homebrew installation of 0.4.0 or earlier, wait for updates to finish, quit Stein with ⌘Q and run the commands below. To uninstall, disable background activity, quit Stein and run `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`. Omit `--zap` to keep settings.
 
 ```sh
 brew update
+brew install --cask hawkiyc-research/tap/stein-updater
 brew upgrade --cask hawkiyc-research/tap/stein
 ```
 
@@ -404,6 +418,8 @@ brew upgrade --cask hawkiyc-research/tap/stein
 **Removing a ZIP installation** — Disable Stein’s background activity in System Settings → General → Login Items, quit Stein and move `Stein.app` to the Trash. Keep the settings folder if you want to reuse it after reinstalling. Homebrew and the software it manages remain installed.
 
 ### Build from source
+
+The build produces two independent apps and ZIPs. With the matching `homebrew-tap` checkout beside this repository, run `bash Scripts/test-handoff.sh` in a logged-in macOS session. It requires a cloneable Homebrew Git installation and App Management approval for both Lab identities. It downloads Homebrew metadata, uses a private Homebrew installation in `~/Applications/stein-dual.*` and keeps build artifacts in `/private/tmp/stein-dual.*`. The lab simulates login registration to avoid adding a login item. Both test apps request real App Management access. When finished, quit the test apps, remove the two Lab grants and clean up the test directories.
 
 Use Xcode developer tools with the macOS SDK, Swift 5.9 or later and `iconutil`. No third-party Swift packages are required.
 

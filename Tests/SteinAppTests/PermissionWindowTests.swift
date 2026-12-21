@@ -80,6 +80,32 @@ final class PermissionWindowTests: XCTestCase {
         XCTAssertFalse(try file.load().configured)
     }
 
+    @MainActor func testNewIdentityRequestsItsOwnGrantFromResultsAndDoesNotResumeWithoutRetry() async throws {
+        var requests = 0
+        var permission = AppManagement.undetermined
+        let monitor = PermissionMonitor(login:.init(hasPayload:{true},status:{.enabled},register:{XCTFail()}),
+            interval:0.05,probe:{ .allowed },request:{ XCTFail(); return false },
+            updaterProbe:{ mayRequest in
+                if mayRequest { requests += 1 }
+                return permission
+            })
+        let (ui,_) = try session(with:monitor)
+        defer { ui.preferences = Preferences(); ui.hide() }
+        let app = Item(kind:.cask,token:"stein",tap:SteinComponent.tap,version:"0.5.0")
+        let helper = Item(kind:.cask,token:"stein-updater",tap:SteinComponent.tap,version:"0.5.0")
+        ui.preferences.confirm([app,helper],selection:[app.id])
+        let pending = Update(app,"0.5.1")
+        ui.batch = .example([(Update(helper,"0.5.1"),.verified),(pending,.failed("grant required"))])
+        ui.present(.progress)
+        try await settle { requests > 0 }
+        XCTAssertFalse(monitor.canProceed)
+        permission = .allowed
+        try await settle { monitor.canProceed }
+        XCTAssertEqual(ui.batch.failures,[pending])
+        XCTAssertFalse(ui.updating)
+        XCTAssertEqual(ui.screen,.progress)
+    }
+
     @MainActor func testRevocationBlocksManualCheckBackgroundOfferAndRetryBeforeStartingWork() async throws {
         var access = AppManagement.allowed
         let monitor = PermissionMonitor(login:.init(hasPayload:{true},status:{.enabled},register:{XCTFail()}),
