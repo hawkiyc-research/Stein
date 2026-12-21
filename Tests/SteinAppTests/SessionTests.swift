@@ -264,7 +264,8 @@ final class SessionTests: XCTestCase {
             XCTAssertEqual(group.owners.count,2)
             let message = Controller.quitMessage(item,approved:group)
             XCTAssertTrue(message.contains("2"))
-            XCTAssertTrue(message.contains(tr(.exitTimeout(Policy.quitTimeoutText))))
+            XCTAssertTrue(message.contains(tr(.saveBeforeQuit(Policy.quitTimeoutText))))
+            XCTAssertTrue(message.contains(tr(.reopenOnce)))
             XCTAssertNotNil(try ProcessTable.snapshot([item])[item.id])
             let action = await controller.quit(item,approved:group)
             guard case .closed(let closed) = action else { return XCTFail("Round \(round) unconfirmed quit: \(action)") }

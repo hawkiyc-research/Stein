@@ -10,9 +10,9 @@ final class AppLifecycleTests: XCTestCase {
     }
     private func app(_ path: String = "/Applications/A.app", id: String = "example.A",
                      team: String? = "TEAM", signingID: String = "example.A", build: String = "1",
-                     hash: UInt8 = 1) -> ClosedApp {
+                     hash: UInt8 = 1, signer: Data? = nil) -> ClosedApp {
         ClosedApp(path:path,identifier:id,executable:path + "/Contents/MacOS/A",build:build,
-                  version:build,team:team,hash:Data([hash]),signingID:signingID)
+                  version:build,team:team,hash:Data([hash]),signingID:signingID,signerSHA256:signer)
     }
 
     func testNestedUIAndHelpersAreNotAdditionalSessions() {
@@ -61,6 +61,42 @@ final class AppLifecycleTests: XCTestCase {
             XCTAssertFalse(app().accepts(invalid,upgraded:true))
         }
         XCTAssertNil(ClosedApp.capture(instance(root:"/not-an-app/missing.app")))
+    }
+
+    func testTeamIDTakesPrecedenceOverTheCertificate() {
+        let leaf = Data(repeating:1,count:32)
+        let before = app(signer:leaf)
+        XCTAssertTrue(before.accepts(app(hash:2,signer:Data(repeating:2,count:32)),upgraded:true))
+        for team: String? in ["OTHER",nil,""] {
+            let changed = app(team:team,hash:2,signer:leaf)
+            XCTAssertFalse(before.accepts(changed,upgraded:true))
+            XCTAssertFalse(changed.accepts(before,upgraded:true))
+        }
+        XCTAssertFalse(app(team:"",signer:leaf).accepts(app(team:"",hash:2,signer:leaf),upgraded:true))
+    }
+
+    func testTeamlessUpdateRequiresTheSameLeafAndAppIdentity() throws {
+        let leaf = Data(repeating:1,count:32)
+        let before = app(team:nil,signer:leaf)
+        let after = app(team:nil,build:"2",hash:2,signer:leaf)
+        XCTAssertTrue(before.accepts(after,upgraded:true))
+        XCTAssertFalse(before.accepts(after,upgraded:false))
+        XCTAssertTrue(before.accepts(before,upgraded:false))
+        for invalid in [app(team:nil,hash:2,signer:Data(repeating:2,count:32)),
+                        app(team:nil,hash:2),app(id:"other",team:nil,hash:2,signer:leaf),
+                        app("/Applications/Copy.app",team:nil,hash:2,signer:leaf),
+                        app(team:nil,signingID:"other",hash:2,signer:leaf)] {
+            XCTAssertFalse(before.accepts(invalid,upgraded:true))
+        }
+        let malformed = Data([1])
+        XCTAssertFalse(app(team:nil,signer:malformed).accepts(app(team:nil,hash:2,signer:malformed),upgraded:true))
+        // A handoff can cross Stein versions. Missing data cannot authorize a different build.
+        let saved = try JSONEncoder().encode(before)
+        let restored = try JSONDecoder().decode(ClosedApp.self,from:saved)
+        XCTAssertTrue(restored.accepts(after,upgraded:true))
+        let old = try JSONDecoder().decode(ClosedApp.self,from:JSONEncoder().encode(app(team:nil)))
+        XCTAssertNil(old.signerSHA256)
+        XCTAssertFalse(old.accepts(after,upgraded:true))
     }
 
     func testUserOrInstallerRelaunchDoesNotCreateASecondInstance() {

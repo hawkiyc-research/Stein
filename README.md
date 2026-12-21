@@ -167,7 +167,9 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 - Stein 先等待主程式帶走子程序，再請已確認歸屬的輔助程式正常退出。辨識時會比對安裝位置、簽章和程序身分。若主程式已退出，仍有程序尚未結束，錯誤會列出剩餘程序的名稱和 PID。可用「活動監視器」查找。Stein 不會強制結束工作。
 - 若在 Homebrew 管理路徑、執行中程式及 macOS 已登錄的 App 中發現相同 Bundle ID 的不同安裝，Stein 會列出路徑並停止該項更新。已失效的登錄和指向同一份 App 的符號連結不算重複。未登錄且未執行的副本可能無法偵測。
 - 取得同意後，Stein 透過 [Docker Desktop 的停止指令](https://docs.docker.com/reference/cli/docker/desktop/stop/)要求正常退出，並在同一個 90 秒期限內核對程序。若仍在執行，先確認容器工作可以中斷，再從 Docker Desktop 正常退出。重開 Desktop 後，容器是否重新執行取決於其[重新啟動原則](https://docs.docker.com/engine/containers/start-containers-automatically/)。
-- 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App，每份最多一次。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。更新成功時核對路徑、身分、簽章與開發者。失敗或延後時，還要確認原版本和簽章雜湊相同。無法驗證時顯示原因。重開失敗不會重新安裝已更新的項目。
+- 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App，每份最多一次。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。
+- 自動重開新版前，Stein 會驗證簽章並核對安裝路徑、Bundle ID 和簽章識別碼。若任一版有 Apple Team ID，兩版的 Team ID 必須相同。只有兩版都沒有 Team ID 時，才會比對簽署憑證的 SHA-256 指紋。缺少憑證或指紋不同時，新版會保持關閉。
+- 更新失敗或延後時，只重開版本與程式碼雜湊都相符的原版。無法驗證時會顯示提示，重開失敗不會觸發重新安裝。
 
 ### 需要 sudo 權限的項目
 
@@ -427,7 +429,9 @@ Suppose A and B both need to upgrade a shared dependency F. The outcome depends 
 - Stein gives the main app time to stop its children before requesting normal exits from verified helpers. It checks locations, signatures and process identities. If the main app exits first, the error lists remaining process names and PIDs for lookup in Activity Monitor. Stein never forces a quit.
 - Stein compares Homebrew paths, running apps and macOS application registrations. Different installations with the same bundle ID block the affected upgrade and display the paths. Stale registrations and symlinks to the same app do not count. A closed, unregistered copy may escape detection.
 - With approval, Stein uses the [Docker Desktop stop command](https://docs.docker.com/reference/cli/docker/desktop/stop/) and checks for remaining processes within the same 90-second deadline. If processes remain, confirm that containers can be interrupted before quitting Desktop normally. Containers follow their own [restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/) when Desktop reopens.
-- After the batch, Stein reopens only apps it asked to quit and verified had exited, once per installation. It skips apps that were initially closed or have already reopened. Successful updates require matching identity, location and publisher with a valid signature. Failed or deferred updates also require the original version and code directory hash. Unverified apps stay closed with a notice. A launch warning never triggers another installation.
+- After the batch, Stein reopens only apps it asked to quit and verified had exited, once per installation. It skips apps that were initially closed or have already reopened.
+- Before reopening a new build, Stein verifies the signature and checks the installation path, bundle ID and signing identifier. If either build has an Apple Team ID, both must have the same Team ID. Only when both builds lack a Team ID does Stein compare the SHA-256 fingerprints of their signing certificates. A missing certificate or a different fingerprint keeps the new build closed.
+- After a failed or deferred update, Stein reopens only the original build with the same version and code directory hash. If verification fails, Stein displays a notice. A launch warning never triggers another installation.
 
 ### Updates requiring sudo
 

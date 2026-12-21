@@ -103,7 +103,8 @@ final class UpgradeTests: XCTestCase {
 
     private var signedApp: ClosedApp {
         ClosedApp(path:"/Applications/A.app",identifier:"example.a",executable:"/Applications/A.app/Contents/MacOS/A",
-                  build:"1",version:"1",team:"EXAMPLE",hash:Data([1]),signingID:"example.a")
+                  build:"1",version:"1",team:nil,hash:Data([1]),signingID:"example.a",
+                  signerSHA256:Data(repeating:7,count:32))
     }
 
     @MainActor func testReopenAfterAllWritesOnlyForOurConfirmedExits() async {
@@ -126,6 +127,7 @@ final class UpgradeTests: XCTestCase {
         XCTAssertTrue(ui.restored.isEmpty)
         XCTAssertEqual(held.pendingReopens.map(\.item.id),[a.id])
         var returned = try JSONDecoder().decode(BatchResult.self,from:JSONEncoder().encode(held))
+        XCTAssertEqual(returned.pendingReopens.first?.original.signerSHA256,signedApp.signerSHA256)
         await returned.restore(using:ui)
         XCTAssertTrue(returned.pendingReopens.isEmpty)
         await returned.restore(using:ui)

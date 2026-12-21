@@ -1,4 +1,5 @@
 import SteinLocalization
+import CryptoKit
 import Foundation
 import Security
 
@@ -89,6 +90,7 @@ public struct ClosedApp: Codable, Equatable, Sendable {
     package let team: String?
     package let hash: Data
     package let signingID: String
+    package let signerSHA256: Data?
 
     package static func read(at path: String, verify: Bool) -> ClosedApp? {
         // Bundle caches Info.plist across an in-place upgrade. Read the on-disk metadata instead.
@@ -113,6 +115,15 @@ public struct ClosedApp: Codable, Equatable, Sendable {
               let signingID = values[kSecCodeInfoIdentifier as String] as? String,
               let hash = values[kSecCodeInfoUnique as String] as? Data, !hash.isEmpty else { return nil }
         let team = values[kSecCodeInfoTeamIdentifier as String] as? String
+        // A CodeDirectory hash identifies one build. Only the leaf certificate
+        // identifies a signer across builds without an Apple Team ID.
+        let signerSHA256: Data?
+        if team == nil, let chain = values[kSecCodeInfoCertificates as String] as? [SecCertificate],
+           let leaf = chain.first {
+            signerSHA256 = Data(SHA256.hash(data:SecCertificateCopyData(leaf) as Data))
+        } else {
+            signerSHA256 = nil
+        }
         if verify {
             var requirement: SecRequirement?
             if team != nil {
@@ -125,12 +136,16 @@ public struct ClosedApp: Codable, Equatable, Sendable {
         return ClosedApp(path:path,identifier:id,executable:binary.path,
                          build:fields["CFBundleVersion"] as? String ?? "",
                          version:fields["CFBundleShortVersionString"] as? String ?? "",
-                         team:team,hash:hash,signingID:signingID)
+                         team:team,hash:hash,signingID:signingID,signerSHA256:signerSHA256)
     }
 
     public static func capture(_ app: AppInstance) -> ClosedApp? {
         guard let original = read(at:app.path, verify:false),
               original.identifier == app.identifier, original.executable == app.executable else { return nil }
+        // Trust a new certificate baseline only for the verified, running build.
+        if original.signerSHA256 != nil {
+            guard read(at:app.path,verify:true) == original, original.isRunningCode(app.pid) else { return nil }
+        }
         return original
     }
 
@@ -174,8 +189,11 @@ public struct ClosedApp: Codable, Equatable, Sendable {
     func accepts(_ candidate: ClosedApp, upgraded: Bool) -> Bool {
         if candidate == self { return true }
         // On a failed or deferred upgrade only the signed original is eligible.
-        return upgraded && candidate.path == path && candidate.identifier == identifier
-            && candidate.signingID == signingID && team?.isEmpty == false && candidate.team == team
+        guard upgraded, candidate.path == path, candidate.identifier == identifier,
+              candidate.signingID == signingID, candidate.team == team else { return false }
+        if let team { return !team.isEmpty }
+        guard let signerSHA256, signerSHA256.count == SHA256.Digest.byteCount else { return false }
+        return candidate.signerSHA256 == signerSHA256
     }
 
     public func validated(upgraded: Bool) -> ClosedApp? {
