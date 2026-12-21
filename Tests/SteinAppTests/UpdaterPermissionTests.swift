@@ -1,10 +1,65 @@
 import XCTest
 import ServiceManagement
 import SteinCore
-import SteinBridge
+@testable import SteinBridge
 @testable import Stein
 
 final class UpdaterPermissionTests: XCTestCase {
+    @MainActor func testHandoffWaitsForStaleAppKitEntryAfterKernelExit() async throws {
+        // The kernel reaps the peer before the main run loop drops its record.
+        var reads = 0
+        try await Pair.waitForExit(pid:41,component:.application,timeout:2,listed:{
+            reads += 1
+            return reads <= 2 ? [41] : []
+        },present:{ _ in false })
+        XCTAssertEqual(reads,4)
+    }
+
+    @MainActor func testHandoffWaitsForKernelEvenIfAppKitIsAlreadyEmpty() async throws {
+        var reads = 0
+        try await Pair.waitForExit(pid:41,component:.updater,timeout:2,listed:{
+            reads += 1
+            return []
+        },present:{ _ in reads == 1 })
+        XCTAssertEqual(reads,3)
+    }
+
+    @MainActor func testHandoffRejectsNewInstanceEvenAfterFirstClearObservation() async throws {
+        for newPID: pid_t in [42,41] {
+            var reads = 0
+            do {
+                try await Pair.waitForExit(pid:41,component:.application,timeout:2,listed:{
+                    reads += 1
+                    return reads == 1 ? [] : [newPID]
+                },present:{ _ in reads > 1 })
+                XCTFail("A new instance must prevent replacement")
+            } catch {
+                XCTAssertTrue(error.localizedDescription.contains("Stein (PID \(newPID))"))
+                XCTAssertEqual(reads,2)
+            }
+        }
+    }
+
+    @MainActor func testHandoffStuckRecordTimesOutAndCancellationStopsPolling() async throws {
+        do {
+            try await Pair.waitForExit(pid:41,component:.updater,timeout:0.10,
+                                       listed:{ [41] },present:{ _ in false })
+            XCTFail("An unresolved record must prevent replacement")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("SteinUpdater (PID 41)"))
+            XCTAssertTrue(error.localizedDescription.contains("macOS"))
+        }
+        let task = Task { @MainActor in
+            try await Pair.waitForExit(pid:41,component:.application,timeout:2,
+                                       listed:{ [41] },present:{ _ in true })
+        }
+        task.cancel()
+        do {
+            try await task.value
+            XCTFail("Cancellation must prevent replacement")
+        } catch is CancellationError {}
+    }
+
     func testUnmanagedDoesNotRequestCompanionButManagedFailsClosed() {
         XCTAssertTrue(PermissionStatus(management:.allowed).ready)
         for state in [Management.checking,.allowed,.denied,.undetermined,.unavailable] {

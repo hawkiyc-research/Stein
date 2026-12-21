@@ -8,20 +8,59 @@ extension Pair {
     }
 
     @MainActor package static func requireIdle(_ component: SteinComponent) throws {
-        guard processes(component).isEmpty else {
-            throw SteinError(tr("偵測到另一個執行中的實例，已停止更新。","Another instance is running. Update stopped."))
-        }
+        let ids = processes(component).map(\.processIdentifier)
+        if !ids.isEmpty { throw conflict(component,ids) }
+    }
+
+    private static func conflict(_ component: SteinComponent, _ ids: [pid_t]) -> SteinError {
+        let instances = component.displayName + " (PID " + ids.sorted().map(String.init).joined(separator:", ") + ")"
+        return SteinError(tr("偵測到另一個執行中的 \(instances)，已停止更新。",
+                             "Another instance of \(instances) is running. Update stopped."))
     }
 
     @MainActor package static func waitForExit(pid: pid_t, component: SteinComponent, timeout: TimeInterval) async throws {
+        try await waitForExit(pid:pid,component:component,timeout:timeout,listed:{
+            processes(component).map(\.processIdentifier)
+        })
+    }
+
+    private static func processPresent(_ pid: pid_t) -> Bool {
+        // Never probe a process group. Only ESRCH confirms that a PID is gone.
+        pid <= 1 || kill(pid,0) == 0 || errno != ESRCH
+    }
+
+    // AppKit can still list a process after the kernel has reaped it. Yield to the
+    // main run loop and require both views to clear within the original deadline.
+    @MainActor static func waitForExit(pid: pid_t, component: SteinComponent, timeout: TimeInterval,
+                                       listed: () -> [pid_t], present: (pid_t) -> Bool = processPresent) async throws {
+        guard pid > 1 else { throw invalid }
         let deadline = ContinuousClock.now.advanced(by:.seconds(timeout))
-        while kill(pid,0) == 0 || errno != ESRCH {
-            guard ContinuousClock.now < deadline else {
-                throw SteinError(tr("等待程式結束逾時。","Timed out waiting for the application to exit."))
+        var exited = false
+        var clear = false
+        while true {
+            try Task.checkCancellation()
+            let ids = listed()
+            // Once reaped, the same PID in a live entry is no longer our peer.
+            let others = ids.filter { ($0 != pid || exited) && present($0) }
+            if !others.isEmpty { throw conflict(component,others) }
+            if !exited { exited = !present(pid) }
+            let now = ContinuousClock.now
+            guard now < deadline else {
+                let name = "\(component.displayName) (PID \(pid))"
+                if exited {
+                    throw SteinError(tr("\(name) 已結束，但 macOS 的執行清單仍未確認清空，已停止更新。",
+                                        "\(name) exited, but the macOS running app list did not clear. Update stopped."))
+                }
+                throw SteinError(tr("等待 \(name) 結束逾時。","Timed out waiting for \(name) to exit."))
             }
-            try await Task.sleep(for:.milliseconds(100))
+            if exited && ids.isEmpty {
+                if clear { return }
+                clear = true
+            } else {
+                clear = false
+            }
+            try await Task.sleep(until:min(deadline,now.advanced(by:.milliseconds(50))),clock:.continuous)
         }
-        try requireIdle(component)
     }
 }
 

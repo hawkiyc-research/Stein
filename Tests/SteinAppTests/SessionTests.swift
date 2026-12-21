@@ -2,6 +2,7 @@ import XCTest
 import AppKit
 @testable import Stein
 @testable import SteinCore
+@testable import SteinBridge
 
 /// Opt in only from a logged-in desktop. No Homebrew actions or existing app targets.
 final class SessionTests: XCTestCase {
@@ -60,6 +61,38 @@ final class SessionTests: XCTestCase {
         let limit = ContinuousClock.now.advanced(by:.seconds(5))
         while !app.isFinishedLaunching && ContinuousClock.now < limit { try await Task.sleep(for:.milliseconds(50)) }
         return app
+    }
+
+    @MainActor func testHandoffDetectsRealSecondInstanceAndWaitsForNormalExit() async throws {
+        try requireDesktop()
+        let id = "app.stein.fixture." + UUID().uuidString
+        let root = try await Task.detached { try Self.fixture(id:id) }.value
+        let peer = try await start(root)
+        defer { if !peer.isTerminated { _ = peer.terminate() } }
+        let other = try await start(root)
+        defer { if !other.isTerminated { _ = other.terminate() } }
+        let listed = {
+            NSRunningApplication.runningApplications(withBundleIdentifier:id)
+                .filter { !$0.isTerminated }.map(\.processIdentifier)
+        }
+        XCTAssertNotEqual(peer.processIdentifier,other.processIdentifier)
+        XCTAssertEqual(Set(listed()),[peer.processIdentifier,other.processIdentifier])
+        do {
+            try await Pair.waitForExit(pid:peer.processIdentifier,component:.application,timeout:2,listed:listed)
+            XCTFail("The second live instance must block the handoff")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("PID \(other.processIdentifier)"))
+            XCTAssertFalse(peer.isTerminated)
+            XCTAssertFalse(other.isTerminated)
+        }
+        XCTAssertTrue(other.terminate())
+        let limit = ContinuousClock.now.advanced(by:.seconds(5))
+        while !other.isTerminated && ContinuousClock.now < limit { try await Task.sleep(for:.milliseconds(20)) }
+        XCTAssertTrue(other.isTerminated)
+        XCTAssertTrue(peer.terminate())
+        try await Pair.waitForExit(pid:peer.processIdentifier,component:.application,timeout:5,listed:listed)
+        XCTAssertTrue(listed().isEmpty)
+        XCTAssertTrue(peer.isTerminated)
     }
 
     @MainActor func testNestedAndSiblingHelpersThenOneRefusal() async throws {
