@@ -136,13 +136,9 @@ fi
 targets=()
 if [[ "$component" != stein-updater ]]; then targets+=("$app"); fi
 if [[ "$component" != stein ]]; then targets+=("$updater"); fi
-mode="${STEIN_SIGNING:-development}"
-if [[ -z "${STEIN_SIGNING:-}" && -z "${STEIN_SIGN_IDENTITY:-}" && -e "$HOME/Library/Application Support/Stein Signing/Release.p12" ]]; then
-    mode=release
-fi
+mode="${STEIN_SIGNING:-auto}"
 case "$mode" in
-    development) echo "Local development build. Use STEIN_SIGNING=release for distribution." >&2 ;;
-    release) ;;
+    auto|development|release) ;;
     *) exit 2 ;;
 esac
 /usr/bin/python3 -I Scripts/sign.py "$mode" "${targets[@]}"

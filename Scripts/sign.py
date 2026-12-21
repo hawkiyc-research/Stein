@@ -7,13 +7,14 @@ from pathlib import Path
 import plistlib
 import re
 import secrets
+import stat
 import subprocess
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-STORE = Path.home() / "Library/Application Support/Stein Signing"
-KEY = STORE / "Release.p12"
+STORE = Path.home() / ".release-signing"
+KEY = STORE / "Stein.p12"
 PIN = ROOT / "Packaging/ReleaseSigner.sha256"
 SIGNER = ROOT / ".build/SteinSigner"
 OPENSSL = "/usr/bin/openssl"
@@ -67,18 +68,65 @@ def check_login_keychain():
             "Expected the user's login keychain as the default")
 
 
+def check_store():
+    info = STORE.lstat()
+    require(STORE.resolve() == STORE and stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
+            and stat.S_IMODE(info.st_mode) == 0o700, "Expected an owner-only ~/.release-signing directory (0700)")
+
+
+def check_key(info):
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_nlink == 1
+            and info.st_size > 0 and stat.S_IMODE(info.st_mode) == 0o400
+            and info.st_flags & stat.UF_IMMUTABLE, "Expected a private, locked Stein.p12 (0400, uchg)")
+
+
+def save_key(payload):
+    # Only lock this project's key. Other projects must still be able to add theirs.
+    check_store()
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+    with os.fdopen(os.open(KEY, flags, 0o400), "wb") as file:
+        file.write(payload)
+        file.flush()
+        os.fsync(file.fileno())
+        os.fchmod(file.fileno(), 0o400)
+        info = os.fstat(file.fileno())
+        require(os.path.samestat(info, KEY.lstat()), "Signing key changed during creation")
+        os.chflags(KEY, info.st_flags | stat.UF_IMMUTABLE, follow_symlinks=False)
+        check_key(os.fstat(file.fileno()))
+
+
+def read_key():
+    check_store()
+    info = KEY.lstat()
+    check_key(info)
+    with os.fdopen(os.open(KEY, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        current = os.fstat(file.fileno())
+        require(os.path.samestat(info, current), "Signing key changed while opening")
+        check_key(current)
+        return file.read()
+
+
+def default_mode():
+    if os.getenv("STEIN_SIGN_IDENTITY"):
+        return "development"
+    try:
+        KEY.lstat()
+    except FileNotFoundError:
+        return "development"
+    # A broken link or insecure key must fail release validation, never downgrade silently.
+    return "release"
+
+
 def initialize():
     require(not KEY.exists() and not KEY.is_symlink() and not PIN.exists() and not PIN.is_symlink(),
             "Refusing to rotate an existing identity")
     check_login_keychain()
     STORE.mkdir(mode=0o700, exist_ok=True)
-    require(not STORE.is_symlink() and STORE.stat().st_uid == os.getuid()
-            and not STORE.stat().st_mode & 0o077, "Expected a private, owner-only signing directory")
+    check_store()
     pin, password, payload = new_identity(False)
     run(SIGNER, "check", pin, data=password + payload)
     run(SIGNER, "initialize", pin, data=password + payload)
-    with KEY.open("xb") as file:
-        file.write(payload)
+    save_key(payload)
     with PIN.open("x") as file:
         file.write(pin + "\n")
     print("Stored encrypted release identity. Public certificate SHA-256:", pin)
@@ -143,11 +191,7 @@ def seal(apps, mode):
         pin = PIN.read_text().strip()
         require(re.fullmatch("[a-f0-9]{64}", pin), "Invalid release pin")
         check_login_keychain()
-        require(STORE.resolve() == STORE and STORE.stat().st_uid == os.getuid()
-                and not STORE.stat().st_mode & 0o077 and KEY.stat().st_uid == os.getuid()
-                and KEY.is_file() and not KEY.is_symlink()
-                and not KEY.stat().st_mode & 0o077, "Release identity missing or accessible to others")
-        secret = KEY.read_bytes()
+        secret = read_key()
         mode = "local"
     else:
         pin = None
@@ -179,8 +223,10 @@ def seal(apps, mode):
 if __name__ == "__main__":
     os.umask(0o077)
     require(len(sys.argv) >= 2, "Expected initialize, release, lab or development")
-    mode = sys.argv[1]
+    mode = default_mode() if sys.argv[1] == "auto" else sys.argv[1]
     require(mode in ("initialize", "release", "lab", "development"), "Unknown signing mode")
+    if mode == "development":
+        print("Local development build. Use STEIN_SIGNING=release for distribution.", file=sys.stderr)
     if mode in ("initialize", "release"):
         require("CI" not in os.environ, "Sign releases only on the maintainer’s Mac")
     if mode != "development":

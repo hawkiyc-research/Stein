@@ -229,7 +229,9 @@ bash Scripts/package.sh
 
 建置會產生兩個獨立的 App 與 ZIP。開發版可以使用臨時簽章。測試完整交接需要 macOS 15 以上的建置環境，測試腳本會另外產生一張短效自簽憑證供整輪測試使用。
 
-**維護者發行方式**　分別在 `Packaging/Info.plist` 與 `Packaging/SteinUpdater-Info.plist` 管理版本與組建編號。兩個元件都必須支援交接協定 1。只在保管固定金鑰的 Mac 上執行 `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh` 或把元件改成 `stein-updater`。設定為 `both` 可一起建置。發行腳本會核對 `Packaging/ReleaseSigner.sha256`，缺少密鑰或指紋不符時會停止。私鑰和密碼留在本機，請分開安全備份。
+**維護者發行方式**　分別在 `Packaging/Info.plist` 與 `Packaging/SteinUpdater-Info.plist` 管理版本與組建編號。兩個元件都必須支援交接協定 1。只在保管固定金鑰的 Mac 上執行 `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh` 或把元件改成 `stein-updater`。設定為 `both` 可一起建置。
+
+Stein 和 SteinUpdater 共用加密的發行金鑰 `~/.release-signing/Stein.p12`。目錄權限為 `0700`。建立金鑰時，腳本會把檔案設為僅本人可讀（`0400`），並加上 macOS 的 `uchg` 鎖定旗標。密碼單獨保存在登入鑰匙圈。正式建置會檢查權限、鎖定狀態與 `Packaging/ReleaseSigner.sha256` 的公開指紋。若檢查失敗或金鑰遺失，請還原原本的簽署身分。請將金鑰和密碼分開安全備份。
 
 主程式使用 `vX.Y.Z` 和 `Stein-X.Y.Z.zip`，更新工具使用 `updater-vA.B.C` 和 `SteinUpdater-A.B.C.zip`。發布更新工具時，請取消 GitHub 的「設為最新發行版」，讓下載連結持續指向主程式。每次只同步相應的 Cask。
 
@@ -477,7 +479,9 @@ When moving from an older ad hoc build or changing signing identities, macOS may
 
 The build produces separate apps and ZIPs. Development builds can use ad hoc signing. The handoff test requires a macOS 15 or newer build host and creates a separate short-lived certificate for all builds in one run.
 
-**Maintainers** manage versions and build numbers in `Packaging/Info.plist` and `Packaging/SteinUpdater-Info.plist` independently. Both components must support handoff protocol 1. On the Mac holding the release identity, run `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh`. Set the component to `stein-updater` for the companion or `both` for both archives. Release builds stop if the key is unavailable or the fingerprint differs from `Packaging/ReleaseSigner.sha256`. Keep the key and password local and back them up separately.
+**Maintainers** manage versions and build numbers in `Packaging/Info.plist` and `Packaging/SteinUpdater-Info.plist` independently. Both components must support handoff protocol 1. On the Mac holding the release identity, run `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh`. Set the component to `stein-updater` for the companion or `both` for both archives.
+
+Stein and SteinUpdater share the encrypted release identity at `~/.release-signing/Stein.p12`. The directory has mode `0700`. On creation, the signing script makes the file readable only by its owner (`0400`) and sets the macOS `uchg` flag. The password stays in the login keychain. Release builds verify permissions, the lock and the public fingerprint in `Packaging/ReleaseSigner.sha256`. Restore the original identity if the key is missing or verification fails. Keep separate secure backups of the key and password.
 
 Publish `Stein-X.Y.Z.zip` under `vX.Y.Z` and `SteinUpdater-A.B.C.zip` under `updater-vA.B.C`. Leave “Set as the latest release” unchecked for the companion so the download link keeps pointing to Stein. Each release syncs only its own cask.
 
