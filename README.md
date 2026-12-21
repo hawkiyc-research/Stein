@@ -1,3 +1,8 @@
+> [!WARNING]
+> **目前 Stein 仍無法自我更新。請勿在 Stein 的更新清單中勾選並更新 Stein 本身。**
+>
+> **Stein cannot update itself yet. Do not update Stein from within the app.**
+
 # Stein
 
 [繁體中文](#繁體中文) · [English](#english)
