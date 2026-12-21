@@ -525,7 +525,7 @@ enum Screen: Equatable {
 
     private func handoff(_ transfer: Transfer) async throws {
         let pair = try await Pair.load(host:.application)
-        guard pair.updater.version == transfer.change.target, !sleeping else { throw Pair.invalid }
+        guard !sleeping, transfer.change.item == (try pair.inventory.component(.application)) else { throw Pair.invalid }
         try Pair.requireIdle(.updater)
         let link = try await Channel.launch(pair,to:.updater)
         try await link.send(.prepare(transfer))
@@ -578,6 +578,22 @@ enum Screen: Equatable {
         else { resumeMonitoring() }
         #if STEIN_LAB
         Lab.record(finished)
+        // Only the disposable lab exits after a successful run and a new
+        // foreground permission sample. Leave failures visible for diagnosis.
+        if finished.failures.isEmpty && !finished.ids(.verified).isEmpty {
+            for _ in 0..<60 {
+                try? await Task.sleep(for:.milliseconds(250))
+                if permissions.canProceed, permissions.status.updater == .allowed {
+                    Lab.note("post-update permissions allowed")
+                    do {
+                        try await permissions.drainForHandoff()
+                        Lab.note("lab finished")
+                        NSApp.terminate(nil)
+                    } catch { Lab.note(error.localizedDescription) }
+                    break
+                }
+            }
+        }
         #endif
     }
     func handleLater() {

@@ -7,14 +7,17 @@ public enum SteinComponent: String, CaseIterable, Sendable {
     public var name: String { self == .application ? "Stein" : "SteinUpdater" }
     public var displayName: String {
         #if STEIN_LAB
-        name + "Lab"
+        name + "SignedLab"
         #else
         name
         #endif
     }
     public var identifier: String {
         #if STEIN_LAB
-        "app.stein.lab." + name
+        // Derive a fresh, reproducible identity for each isolated Homebrew prefix.
+        let path = Bundle.main.object(forInfoDictionaryKey:"SteinLabPrefix") as? String ?? ""
+        let root = URL(fileURLWithPath:path).deletingLastPathComponent().lastPathComponent
+        return "app.stein.lab." + root.replacingOccurrences(of:".",with:"-") + "." + name
         #else
         "app.stein." + name
         #endif
@@ -32,13 +35,19 @@ public enum SteinComponent: String, CaseIterable, Sendable {
         updates.filter { $0.item.component == .updater } +
         updates.filter { $0.item.component == .application }
     }
+    static func validTarget(_ change: Update) -> Bool {
+        let pattern = #"\A(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}\z"#
+        return [change.target,change.item.version].allSatisfy {
+            $0.range(of:pattern,options:.regularExpression) != nil
+        } && change.target.compare(change.item.version,options:.numeric) == .orderedDescending
+    }
     public static func paired(_ components: [Update]) throws {
-        guard Set(components.map(\.id)).count == components.count,
-              Set(components.map(\.item.prefix)).count <= 1,
-              components.allSatisfy({ $0.item.component != nil && !$0.item.pinned }),
-              Set(components.map(\.target)).count <= 1 else {
-            throw SteinError(tr("Stein 版本不一致或已鎖定，請重新檢查。",
-                                "Inconsistent or pinned Stein components. Check again."))
+        guard (1...2).contains(components.count),
+              Set(components.map(\.id)).count == components.count,
+              Set(components.map(\.item.prefix)).count == 1,
+              components.allSatisfy({ $0.item.component != nil && !$0.item.pinned && validTarget($0) }) else {
+            throw SteinError(tr("Stein 元件、更新版本或鎖定狀態有變，請重新檢查。",
+                                "Check the Stein components, update versions and pins again."))
         }
     }
 }

@@ -70,7 +70,7 @@ extension Pair {
     private var channel: Channel?
     private var pair: Pair?
     private var session = 0
-    // An ad hoc signed replacement may have a new TCC identity at the same path.
+    // A replacement or a policy change can require a fresh TCC decision.
     private var requested: ClosedApp?
     private var lastPID: pid_t?
     private var retryAfter = ContinuousClock.now

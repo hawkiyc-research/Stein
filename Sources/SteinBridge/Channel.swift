@@ -23,6 +23,10 @@ package enum Message: Codable, Sendable {
 package final class Channel: Sendable {
     package let pid: pid_t
     private let fd: Int32
+    private struct Frame: Codable {
+        let version: Int
+        let message: Message
+    }
     private static let limit = 4 * 1024 * 1024
     private static var lost: SteinError {
         SteinError(tr("Stein 與 SteinUpdater 交接失敗或逾時。","The Stein handoff failed or timed out."))
@@ -108,7 +112,7 @@ package final class Channel: Sendable {
     }
     package func send(_ message: Message) async throws {
         try await Self.blocking { [self] in
-            var data = try JSONEncoder().encode(message)
+            var data = try JSONEncoder().encode(Frame(version:HandoffPolicy.version,message:message))
             guard data.count <= Self.limit else { throw Self.lost }
             var size = UInt32(data.count).bigEndian
             let count = data.count
@@ -124,7 +128,9 @@ package final class Channel: Sendable {
             guard (1...Self.limit).contains(count) else { throw Self.lost }
             var data = Data(count:count)
             guard data.withUnsafeMutableBytes({ stein_transfer(fd,$0.baseAddress,count,false,5000) }) else { throw Self.lost }
-            let message = try JSONDecoder().decode(Message.self,from:data)
+            let frame = try JSONDecoder().decode(Frame.self,from:data)
+            guard frame.version == HandoffPolicy.version else { throw Self.lost }
+            let message = frame.message
             if case .failed(let reason) = message { throw SteinError(reason) }
             return message
         }

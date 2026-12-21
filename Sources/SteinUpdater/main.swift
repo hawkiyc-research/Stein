@@ -84,7 +84,7 @@ guard Channel.invited else { exit(0) }
         let change = job.change
         guard change.item == (try pair.inventory.component(.application)),
               job.batch.states[change.id] == .working, job.batch.updates[change.id] == change,
-              job.candidates.contains(change), pair.updater.version == change.target,
+              job.candidates.contains(change),
               pair.matches(.application,pid:link.pid) else { throw Pair.invalid }
         lock = try HandoffLock()
         try await pair.checkCopies()
@@ -111,7 +111,8 @@ guard Channel.invited else { exit(0) }
         }
         trace("Stein " + String(describing:result.states[change.id]))
         let replacement = try await Pair.load(host:.updater)
-        guard (replacement.app.version == change.target && replacement.app.team == pair.app.team) ||
+        guard replacement.updater == pair.updater,
+              (replacement.app.version == change.target && replacement.app.team == pair.app.team) ||
                 (replacement.app == pair.app && result.states[change.id]?.failure != nil) else { throw Pair.invalid }
         try Pair.requireIdle(.application)
         show(tr("正在重新啟動 Stein","Reopening Stein"),job:job)

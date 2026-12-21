@@ -8,8 +8,7 @@ extension Homebrew {
         let expected: SteinComponent = caller == .application ? .updater : .application
         guard Bundle.main.bundleIdentifier == caller.identifier, change.item.component == expected,
               inventory.prefix.path == change.item.prefix, !change.item.pinned,
-              change.target.range(of:#"^[0-9]+\.[0-9]+\.[0-9]+$"#, options:.regularExpression) != nil,
-              change.target.compare(change.item.version,options:.numeric) == .orderedDescending else {
+              SteinComponent.validTarget(change) else {
             throw Preview.unsafe
         }
         let before = try await inventory.read()

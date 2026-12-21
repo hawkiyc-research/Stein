@@ -11,3 +11,8 @@ xcuserdata/
 *.p8
 *.key
 *.mobileprovision
+*.pem
+*.pfx
+*.keychain-db
+.env.*
+__pycache__/

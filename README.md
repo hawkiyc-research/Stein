@@ -56,7 +56,7 @@ shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 
 > **首次開啟的 macOS 提示**
 >
-> Stein.app 和 SteinUpdater.app 各自使用臨時簽章，尚未經 Apple 公證。首次啟動或更新後，macOS 可能分別阻擋這兩個 App。若提示「Apple 無法驗證」，先按「完成」。確認來源可信且檔案與發行版相符後，前往「系統設定 → 隱私權與安全性」，在被攔下的 App 旁按「強制打開」，再確認「打開」。另一個 App 若被阻擋，請核對名稱後再操作一次。若系統指出含有惡意軟體或檔案已損毀，請停止安裝。 [Apple 安全開啟指引](https://support.apple.com/zh-tw/102445)
+> 從 0.5.0 起，Stein.app 和 SteinUpdater.app 沿用同一張自簽憑證，各有獨立的 App 識別碼。兩者均未經 Apple 公證。首次啟動或更新後，macOS 可能分別阻擋這兩個 App。若提示「Apple 無法驗證」，先按「完成」。確認來源可信且檔案與發行版相符後，前往「系統設定 → 隱私權與安全性」，在被攔下的 App 旁按「強制打開」，再確認「打開」。另一個 App 若被阻擋，請核對名稱後再操作一次。若系統指出含有惡意軟體或檔案已損毀，請停止安裝。 [Apple 安全開啟指引](https://support.apple.com/zh-tw/102445)
 >
 > 「強制打開」只處理啟動限制。請另行檢查兩個 App 的「App 管理」以及 Stein 的「背景執行」。若只有更新工具被擋，完成上述步驟後回到 Stein 查看燈號，再重試未完成的更新。
 
@@ -176,9 +176,9 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 ### 更新 Stein 或解除安裝
 
-**透過 Homebrew 安裝的 Stein**　從 0.5.0 起，「監控項目」和「選擇更新」把 SteinUpdater 列在 Stein 下方。只要勾選 Stein 即可一起監控、更新或延後提醒。Stein 會先處理其他軟體，再請 Homebrew 升級已退出的 SteinUpdater。新版 SteinUpdater 確認授權並接手後，才會讓 Stein 結束、透過 Homebrew 升級 Stein，最後重新開啟 Stein 顯示整批結果。直接啟動 SteinUpdater 不會執行更新。
+**透過 Homebrew 安裝的 Stein**　從 0.5.0 起，「監控項目」和「選擇更新」把 SteinUpdater 列在 Stein 下方。只要勾選 Stein 即可一起監控、更新或延後提醒。兩個元件各有版號，只更新有新版的元件。其他軟體會先更新。若只有 SteinUpdater 有新版，Stein 會留在原本的程序中。若兩者都有新版，Homebrew 先升級已退出的 SteinUpdater。只要 Stein 需要更新，就由已安裝的相容 SteinUpdater 確認授權、接手並等待 Stein 結束，再透過 Homebrew 升級 Stein，最後重新開啟 Stein 顯示整批結果。直接啟動 SteinUpdater 不會執行更新。
 
-新版的臨時簽章可能改變。即使舊開關仍亮著，macOS 也可能要求重新授權。若 SteinUpdater 已更新而 Stein 暫停，請在「系統設定」返回上一頁再進入「App 管理」，確認新版 SteinUpdater 的開關已開啟，再回到 Stein 按「重試失敗項目」。已完成的元件不會重裝。若無法重新開啟，請在終端機檢查兩個 Cask 的安裝狀態。從 0.4.0 或更早的 Homebrew 版首次升級時，請先等整批完成並按 ⌘Q 完全結束 Stein，依序執行以下指令。移除時先停用背景活動並結束程式，再執行 `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`。省略 `--zap` 可保留設定。
+從舊版臨時簽章轉換到固定自簽憑證，或日後更換簽署身分時，macOS 可能要求重新授權。請以 Stein 主畫面的實際權限狀態為準。若 SteinUpdater 已更新而 Stein 暫停，請在「系統設定」返回上一頁再進入「App 管理」，確認新版 SteinUpdater 的開關已開啟，再回到 Stein 按「重試失敗項目」。已完成的元件不會重裝。若無法重新開啟，請在終端機檢查兩個 Cask 的安裝狀態。從 0.4.0 或更早的 Homebrew 版首次升級時，請先等整批完成並按 ⌘Q 完全結束 Stein，依序執行以下指令。移除時先停用背景活動並結束程式，再執行 `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`。省略 `--zap` 可保留設定。
 
 ```sh
 brew update
@@ -202,7 +202,13 @@ swift test
 bash Scripts/package.sh
 ```
 
-建置會產生兩個獨立的 App 與 ZIP。若要測試交接，在相鄰目錄準備同版的 `homebrew-tap`，執行 `bash Scripts/test-handoff.sh`。此測試需要已登入的 macOS 圖形環境、可複製的 Homebrew Git 安裝及兩個 Lab 測試身分的「App 管理」授權。測試會下載 Homebrew 資料，在 `~/Applications/stein-dual.*` 內使用獨立的 Homebrew，建置檔則放在 `/private/tmp/stein-dual.*`。測試版以模擬的登入服務狀態避免新增登入項目。兩個測試 App 都會向 macOS 要求實際的「App 管理」授權。測試完成後，請結束測試 App、移除兩個 Lab 的授權並清理測試目錄。
+建置會產生兩個獨立的 App 與 ZIP。開發版可以使用臨時簽章。測試完整交接需要 macOS 15 以上的建置環境，測試腳本會另外產生一張短效自簽憑證供整輪測試使用。
+
+**維護者發行方式**　分別在 `Packaging/Info.plist` 與 `Packaging/SteinUpdater-Info.plist` 管理版本與組建編號。兩個元件都必須支援交接協定 1。只在保管固定金鑰的 Mac 上執行 `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh` 或把元件改成 `stein-updater`。設定為 `both` 可一起建置。發行腳本會核對 `Packaging/ReleaseSigner.sha256`，缺少密鑰或指紋不符時會停止。私鑰和密碼留在本機，請分開安全備份。
+
+主程式使用 `vX.Y.Z` 和 `Stein-X.Y.Z.zip`，更新工具使用 `updater-vA.B.C` 和 `SteinUpdater-A.B.C.zip`。發布更新工具時，請取消 GitHub 的「設為最新發行版」，讓下載連結持續指向主程式。每次只同步相應的 Cask。
+
+若要測試交接，在相鄰目錄準備相容的 `homebrew-tap`，執行 `bash Scripts/test-handoff.sh`。此測試需要已登入的 macOS 圖形環境、可複製的 Homebrew Git 安裝及兩個 Lab 測試身分的「App 管理」授權。測試會下載 Homebrew 資料，在 `~/Applications/stein-dual.*` 內使用獨立的 Homebrew，建置檔則放在 `/private/tmp/stein-dual.*`。測試版以模擬的登入服務狀態避免新增登入項目。兩個測試 App 都會向 macOS 要求實際的「App 管理」授權。測試完成後，請結束測試 App、移除兩個 Lab 的授權並清理測試目錄。
 
 請使用封裝完成的 `dist/Stein.app`。單獨執行 `swift build` 產生的程式缺少完整 App 內的登入、授權與資源配置。建置腳本會封裝及驗證簽章，安裝時再自行將 App 拖入「應用程式」。可透過 `STEIN_SIGN_IDENTITY` 指定簽署身分，以 `STEIN_BUILD_JOBS` 調整建置平行度。執行時以 `STEIN_WORKERS` 限制盤點與查詢的並行度，實際數量另受 CPU、可用記憶體及服務上限限制。共用 Homebrew 目錄的升級循序執行。
 
@@ -283,7 +289,7 @@ shasum -a 256 ~/Downloads/Stein-0.4.0.zip
 
 > **If macOS blocks the first launch**
 >
-> Stein.app and SteinUpdater.app are signed ad hoc and have not been notarized by Apple. macOS may block each separately at first launch or after an update. If Apple cannot verify the app, click Done. Check the source and release files. Only if you trust that copy, go to System Settings → Privacy & Security, click Open Anyway next to the blocked app and confirm Open. If the other app is blocked, check its name and repeat. Stop if macOS reports malware or damage. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
+> From 0.5.0 onward, Stein.app and SteinUpdater.app have distinct bundle IDs and share a stable self-signed certificate. Neither app is notarized by Apple. macOS may block each separately at first launch or after an update. If Apple cannot verify the app, click Done. Check the source and release files. Only if you trust that copy, go to System Settings → Privacy & Security, click Open Anyway next to the blocked app and confirm Open. If the other app is blocked, check its name and repeat. Stop if macOS reports malware or damage. [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445)
 >
 > Open Anyway only affects launching the app. Check App Management separately for both apps, and Background Activity for Stein. If only the companion was blocked, return to Stein, check the indicators and retry unfinished updates.
 
@@ -403,9 +409,9 @@ If the problem persists, open a [GitHub issue](https://github.com/hawkiyc-resear
 
 ### Updating or removing Stein
 
-**Homebrew installations** — Starting with 0.5.0, SteinUpdater appears under Stein in the monitoring and update lists. Select Stein once to track, upgrade or defer the pair. Stein finishes other items first, then asks Homebrew to upgrade the stopped companion. Once the new SteinUpdater has verified its permission and accepted the handoff, Stein quits. SteinUpdater uses Homebrew to upgrade Stein and reopens it with the batch results. Launching SteinUpdater by itself does nothing.
+**Homebrew installations** — Starting with 0.5.0, SteinUpdater appears under Stein in the monitoring and update lists. Select Stein once to track, upgrade or defer the pair. The components have independent versions. Stein finishes other items first and updates only outdated components. Stein stays open for a companion-only update. If both need updates, Homebrew replaces the stopped companion first. Whenever Stein needs an update, the installed compatible SteinUpdater verifies its permission, takes over, waits for Stein to quit, upgrades it through Homebrew and reopens it with the batch results. Launching SteinUpdater by itself does nothing.
 
-An ad hoc signature can change with each release. macOS may request fresh approval even when the previous switch still looks enabled. If SteinUpdater upgraded but Stein stopped, leave and reopen App Management in System Settings, allow the new SteinUpdater, then click **Retry Failed Items** in Stein. Completed components are left in place. If Stein cannot reopen, inspect both casks in Terminal. To migrate from a Homebrew installation of 0.4.0 or earlier, wait for updates to finish, quit Stein with ⌘Q and run the commands below. To uninstall, disable background activity, quit Stein and run `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`. Omit `--zap` to keep settings.
+When moving from an older ad hoc build or changing signing identities, macOS may request fresh approval even if the previous switch still looks enabled. If SteinUpdater upgraded but Stein stopped, leave and reopen App Management in System Settings, allow the new SteinUpdater, then click **Retry Failed Items** in Stein. Completed components are left in place. If Stein cannot reopen, inspect both casks in Terminal. To migrate from a Homebrew installation of 0.4.0 or earlier, wait for updates to finish, quit Stein with ⌘Q and run the commands below. To uninstall, disable background activity, quit Stein and run `brew uninstall --cask hawkiyc-research/tap/stein hawkiyc-research/tap/stein-updater`. Omit `--zap` to keep settings.
 
 ```sh
 brew update
@@ -419,7 +425,13 @@ brew upgrade --cask hawkiyc-research/tap/stein
 
 ### Build from source
 
-The build produces two independent apps and ZIPs. With the matching `homebrew-tap` checkout beside this repository, run `bash Scripts/test-handoff.sh` in a logged-in macOS session. It requires a cloneable Homebrew Git installation and App Management approval for both Lab identities. It downloads Homebrew metadata, uses a private Homebrew installation in `~/Applications/stein-dual.*` and keeps build artifacts in `/private/tmp/stein-dual.*`. The lab simulates login registration to avoid adding a login item. Both test apps request real App Management access. When finished, quit the test apps, remove the two Lab grants and clean up the test directories.
+The build produces separate apps and ZIPs. Development builds can use ad hoc signing. The handoff test requires a macOS 15 or newer build host and creates a separate short-lived certificate for all builds in one run.
+
+**Maintainers** manage versions and build numbers in `Packaging/Info.plist` and `Packaging/SteinUpdater-Info.plist` independently. Both components must support handoff protocol 1. On the Mac holding the release identity, run `STEIN_SIGNING=release STEIN_COMPONENT=stein bash Scripts/package.sh`. Set the component to `stein-updater` for the companion or `both` for both archives. Release builds stop if the key is unavailable or the fingerprint differs from `Packaging/ReleaseSigner.sha256`. Keep the key and password local and back them up separately.
+
+Publish `Stein-X.Y.Z.zip` under `vX.Y.Z` and `SteinUpdater-A.B.C.zip` under `updater-vA.B.C`. Leave “Set as the latest release” unchecked for the companion so the download link keeps pointing to Stein. Each release syncs only its own cask.
+
+With the matching `homebrew-tap` checkout beside this repository, run `bash Scripts/test-handoff.sh` in a logged-in macOS session. It requires a cloneable Homebrew Git installation and App Management approval for both Lab identities. It downloads Homebrew metadata, uses a private Homebrew installation in `~/Applications/stein-dual.*` and keeps build artifacts in `/private/tmp/stein-dual.*`. The lab simulates login registration to avoid adding a login item. Both test apps request real App Management access. When finished, quit the test apps, remove the two Lab grants and clean up the test directories.
 
 Use Xcode developer tools with the macOS SDK, Swift 5.9 or later and `iconutil`. No third-party Swift packages are required.
 

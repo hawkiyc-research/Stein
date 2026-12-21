@@ -87,7 +87,7 @@ public struct ClosedApp: Codable, Equatable, Sendable {
     public let path, identifier, executable: String
     package let build, version: String
     package let team: String?
-    let hash: Data
+    package let hash: Data
     package let signingID: String
 
     package static func read(at path: String, verify: Bool) -> ClosedApp? {

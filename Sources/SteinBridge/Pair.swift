@@ -36,17 +36,22 @@ package struct Pair: Sendable {
         try await Task.detached(priority:.userInitiated) {
             #if STEIN_LAB
             #if STEIN_LAB_FIRST
-            let build = "0.5.0"
+            let build = "101"
+            #elseif STEIN_LAB_MIDDLE
+            let build = "102"
             #else
-            let build = "0.5.1"
+            let build = "103"
             #endif
-            guard Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String == build else { throw invalid }
+            guard Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String == build else { throw invalid }
             #endif
             let inventory = try Inventory.locate()
             async let primary = installed(inventory,.application)
             async let helper = installed(inventory,.updater)
             let pair = try await Pair(app:primary,updater:helper,inventory:inventory)
-            guard pair.app.team == pair.updater.team, pair.matches(host,pid:getpid()) else { throw invalid }
+            guard pair.matches(host,pid:getpid()), pair.app.team == pair.updater.team,
+                  let pin = Bundle.main.object(forInfoDictionaryKey:"SteinSignerSHA256") as? String,
+                  HandoffPolicy.accepts(pair.app, pin:pin), HandoffPolicy.accepts(pair.updater, pin:pin)
+            else { throw invalid }
             return pair
         }.value
     }

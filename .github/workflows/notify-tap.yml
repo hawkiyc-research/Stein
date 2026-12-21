@@ -15,7 +15,8 @@ jobs:
       github.event.workflow_run.path == '.github/workflows/stein-release.yml' &&
       github.event.workflow_run.conclusion == 'success' &&
       ((github.event.workflow_run.event == 'release' &&
-        github.event.workflow_run.display_title == 'Stable Stein release') ||
+        (github.event.workflow_run.display_title == 'Stable Stein release' ||
+         github.event.workflow_run.display_title == 'Stable SteinUpdater release')) ||
        (github.event.workflow_run.event == 'workflow_dispatch' &&
         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-24.04
@@ -40,8 +41,9 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          CASK: ${{ github.event.workflow_run.display_title == 'Stable SteinUpdater release' && 'stein-updater' || 'stein' }}
           DRY_RUN: ${{ github.event.workflow_run.event != 'release' }}
         run: |
           set -euo pipefail
           gh workflow run sync-casks.yml --repo hawkiyc-research/homebrew-tap \
-            --ref main -f cask=stein -f dry_run="$DRY_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+            --ref main -f cask="$CASK" -f dry_run="$DRY_RUN" | tee -a "$GITHUB_STEP_SUMMARY"

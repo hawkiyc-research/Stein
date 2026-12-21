@@ -43,7 +43,16 @@ final class ProductTests: XCTestCase {
         XCTAssertEqual(SteinComponent.order(pair + [regular]),[regular,pair[1],pair[0]])
         try SteinComponent.paired(pair)
         XCTAssertThrowsError(try SteinComponent.paired([pair[0],pair[0]]))
-        XCTAssertThrowsError(try SteinComponent.paired([pair[0],Update(helper,"0.5.2")]))
+        try SteinComponent.paired([pair[0],Update(helper,"0.5.2")])
+        try SteinComponent.paired([pair[0]])
+        try SteinComponent.paired([pair[1]])
+        XCTAssertThrowsError(try SteinComponent.paired([]))
+        for target in ["0.5.0", "0.4.9", "0.6", "0.5.1-beta", "0.5.01", "0.6.0\n"] {
+            XCTAssertThrowsError(try SteinComponent.paired([pair[0],Update(helper,target)]))
+        }
+        let row = try XCTUnwrap(ProductRow.rows([main,helper],updates:[pair[0], Update(helper,"0.6.2")]).first)
+        XCTAssertEqual(row.latest,"0.5.1")
+        XCTAssertEqual(row.updaterLatest,"0.6.2")
         XCTAssertThrowsError(try SteinComponent.paired([regular]))
         let pin = Item(kind:.cask,token:"stein-updater",tap:SteinComponent.tap,version:"0.5.0",pinned:true)
         XCTAssertThrowsError(try SteinComponent.paired([pair[0],Update(pin,"0.5.1")]))

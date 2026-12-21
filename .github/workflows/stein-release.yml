@@ -2,6 +2,7 @@ name: Stein release notice
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' && 'Preview Homebrew sync' ||
       (github.event.release.prerelease || github.event.release.draft) && 'Ignore preview release' ||
+      startsWith(github.event.release.tag_name, 'updater-v') && 'Stable SteinUpdater release' ||
       'Stable Stein release' }}
 
 on:
@@ -30,15 +31,15 @@ jobs:
             exit 0
           fi
           jq -e '
-            (.release.tag_name | ltrimstr("v")) as $version |
             .action == "published" and
             .release.draft == false and .release.prerelease == false and
-            (.release.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) and
-            ([.release.assets[] | select(.name == ("Stein-" + $version + ".zip")
-              and .state == "uploaded" and .size > 0)] | length == 1) and
-            ([.release.assets[] | select(.name == ("SteinUpdater-" + $version + ".zip")
-              and .state == "uploaded" and .size > 0)] | length == 1)
+            (.release.tag_name | test("^(updater-)?v(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}\\z")) and
+            (((if (.release.tag_name | startswith("updater-v"))
+              then "SteinUpdater-" + (.release.tag_name | ltrimstr("updater-v"))
+              else "Stein-" + (.release.tag_name | ltrimstr("v")) end) + ".zip") as $file |
+              [.release.assets[] | select(.name == $file and .state == "uploaded" and .size > 0)] |
+              length == 1)
           ' "$GITHUB_EVENT_PATH" > /dev/null || {
-            echo '::error::Publish a stable vX.Y.Z release with Stein-X.Y.Z.zip and SteinUpdater-X.Y.Z.zip attached. If added later, sync from the tap.'
+            echo '::error::Expected vX.Y.Z with Stein-X.Y.Z.zip or updater-vX.Y.Z with SteinUpdater-X.Y.Z.zip.'
             exit 1
           }
