@@ -15,11 +15,11 @@
 
 **原本透過 Homebrew 安裝**
 
-在「終端機」依序執行下列指令，先安裝 SteinUpdater，再升級 Stein。
+在「終端機」更新套件清單，再信任 SteinUpdater 的 Cask。升級 Stein 時，Homebrew 會自動安裝 SteinUpdater。
 
 ```sh
 brew update
-brew install --cask hawkiyc-research/tap/stein-updater
+brew trust --cask hawkiyc-research/tap/stein-updater
 brew upgrade --cask hawkiyc-research/tap/stein
 ```
 
@@ -31,7 +31,8 @@ brew upgrade --cask hawkiyc-research/tap/stein
 
 ```sh
 brew update
-brew install --cask --adopt hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
+brew trust --cask hawkiyc-research/tap/stein-updater
+brew install --cask --adopt hawkiyc-research/tap/stein
 ```
 
 從 0.5.0 起，只有透過 Homebrew 管理 Stein 與 SteinUpdater，才能在 App 內更新。重新開啟 Stein，分別允許兩個 App 的「App 管理」與 Stein 的「背景執行」，再於監控清單勾選 Stein。
@@ -56,11 +57,14 @@ Stein 是 macOS 上的通用 Homebrew 更新管理工具，支援 Homebrew 安�
 
 #### 透過 Homebrew 安裝
 
-使用 [hawkiyc-research 維護的第三方 Tap](https://github.com/hawkiyc-research/homebrew-tap)，就能用 Homebrew 管理 Stein 本身。執行下列指令後，從「應用程式」開啟 Stein。這條指令同時安裝兩個 Cask，只有主程式放在「應用程式」，首次啟動時仍可能看到下方的 macOS 提示。
+使用 [hawkiyc-research 維護的第三方 Tap](https://github.com/hawkiyc-research/homebrew-tap)，就能用 Homebrew 管理 Stein 本身。第一行只信任 SteinUpdater 的 Cask，不會安裝軟體。第二行安裝 Stein 時，Homebrew 會一併安裝 SteinUpdater。若 Homebrew 要求確認，請先核對來源與套件名稱。
 
 ```sh
-brew install --cask hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
+brew trust --cask hawkiyc-research/tap/stein-updater
+brew install --cask hawkiyc-research/tap/stein
 ```
+
+安裝完成後，從「應用程式」開啟 Stein。只有主程式會出現在這裡。首次啟動時，macOS 可能顯示下方的提示。
 
 #### 從 GitHub 下載 ZIP 安裝
 
@@ -269,11 +273,11 @@ STEIN_LOCAL_CHECK=1 swift test
 
 **Installed with Homebrew**
 
-Run these commands in Terminal to install SteinUpdater first and then upgrade Stein.
+In Terminal, refresh the package list and trust the SteinUpdater cask. Homebrew installs SteinUpdater automatically when you upgrade Stein.
 
 ```sh
 brew update
-brew install --cask hawkiyc-research/tap/stein-updater
+brew trust --cask hawkiyc-research/tap/stein-updater
 brew upgrade --cask hawkiyc-research/tap/stein
 ```
 
@@ -285,7 +289,8 @@ brew upgrade --cask hawkiyc-research/tap/stein
 
 ```sh
 brew update
-brew install --cask --adopt hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
+brew trust --cask hawkiyc-research/tap/stein-updater
+brew install --cask --adopt hawkiyc-research/tap/stein
 ```
 
 In-app updates from 0.5.0 onward require Homebrew to manage both Stein and SteinUpdater. Reopen Stein, allow App Management for each app and background activity for Stein, then select Stein in the monitoring list.
@@ -310,11 +315,14 @@ These previews show Stein 0.3.6 with sample data. Click an image to enlarge it.
 
 #### Install with Homebrew
 
-Use the [third-party tap maintained by hawkiyc-research](https://github.com/hawkiyc-research/homebrew-tap) to manage Stein itself through Homebrew. Run the command below and open Stein from Applications. This single command installs both casks. Only Stein appears in Applications. See the macOS first-launch note below.
+Use the [third-party tap maintained by hawkiyc-research](https://github.com/hawkiyc-research/homebrew-tap) to manage Stein itself through Homebrew. The first command trusts only the SteinUpdater cask and installs nothing. The second installs Stein and automatically includes its dependency, SteinUpdater. If Homebrew prompts for confirmation, check the source and package names before accepting.
 
 ```sh
-brew install --cask hawkiyc-research/tap/stein-updater hawkiyc-research/tap/stein
+brew trust --cask hawkiyc-research/tap/stein-updater
+brew install --cask hawkiyc-research/tap/stein
 ```
+
+Open Stein from Applications. Only the main app appears there. See the macOS first-launch note below.
 
 #### Download the ZIP directly
 
