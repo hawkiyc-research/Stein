@@ -4,13 +4,43 @@ import SteinCore
 import SteinAuthorization
 @testable import Stein
 
+// XCTest can start as a command-line process. Allow its windows without
+// registering the runner as an ordinary Dock application or activating it.
+@MainActor func prepareWindowTestHost() throws {
+    guard ProcessInfo.processInfo.environment["STEIN_TEST_APP_SESSIONS"] == "1" else {
+        throw XCTSkip("Use a logged-in macOS session for window tests")
+    }
+    let application = NSApplication.shared
+    if application.activationPolicy() != .accessory {
+        guard application.setActivationPolicy(.accessory) else {
+            throw SteinError("Could not configure the XCTest window host")
+        }
+    }
+}
+
 final class WindowSessionTests: XCTestCase {
     @MainActor private func windowSession() throws -> Controller {
-        guard ProcessInfo.processInfo.environment["STEIN_TEST_APP_SESSIONS"] == "1" else {
-            throw XCTSkip("Use a logged-in macOS session for window tests")
-        }
-        _ = NSApplication.shared
+        try prepareWindowTestHost()
         return Controller()
+    }
+
+    @MainActor func testWindowCyclesKeepTestRunnerOutOfDock() throws {
+        let controller = try windowSession()
+        defer { controller.hide() }
+        let wasActive = NSApp.isActive
+        for page in [Screen.home, .selection, .progress] {
+            controller.present(page)
+            let window = try XCTUnwrap(controller.main)
+            XCTAssertTrue(window.isVisible)
+            XCTAssertEqual(NSApp.activationPolicy(),.accessory)
+            XCTAssertEqual(NSApp.isActive,wasActive)
+            XCTAssertFalse(controller.applicationShouldHandleReopen(NSApp,hasVisibleWindows:true))
+            XCTAssertEqual(NSApp.activationPolicy(),.accessory)
+            XCTAssertEqual(NSApp.isActive,wasActive)
+            controller.hide()
+            XCTAssertFalse(window.isVisible)
+            XCTAssertEqual(NSApp.activationPolicy(),.accessory)
+        }
     }
 
     @MainActor func testNavigationAndDockReopenKeepOneWindowUntilBackground() async throws {

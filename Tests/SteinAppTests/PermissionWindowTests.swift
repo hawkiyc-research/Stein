@@ -6,10 +6,7 @@ import XCTest
 
 final class PermissionWindowTests: XCTestCase {
     @MainActor private func session(with monitor: PermissionMonitor) throws -> (Controller,PreferenceFile) {
-        guard ProcessInfo.processInfo.environment["STEIN_TEST_APP_SESSIONS"] == "1" else {
-            throw XCTSkip("Use a logged-in macOS session for window tests")
-        }
-        _ = NSApplication.shared
+        try prepareWindowTestHost()
         let file = PreferenceFile(url:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         let controller = Controller(permissions:monitor,store:file)
         controller.installed = ["one","two"].map { Item(token:$0,version:"1") }

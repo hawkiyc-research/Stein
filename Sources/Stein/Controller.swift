@@ -144,7 +144,7 @@ enum Screen: Equatable {
         if let anchor = main ?? prompts.first?.window {
             // Ask AppKit to visit the existing Space. Never relocate or recreate the window.
             if anchor.isMiniaturized { anchor.deminiaturize(nil) }
-            anchor.makeKeyAndOrderFront(nil)
+            if NSApp.delegate === self { anchor.makeKeyAndOrderFront(nil) }
             showPendingWindows()
             if pendingAuthorization != nil { authorizationWindows.reveal(automatic:true) }
             return false
@@ -160,6 +160,12 @@ enum Screen: Equatable {
         return .terminateNow
     }
     func startForeground(with window: NSWindow) {
+        // Only the app delegate owns the host process's Dock presence and focus.
+        // A controller embedded in a window test still needs a real, ordered window.
+        guard NSApp.delegate === self else {
+            window.orderBack(nil)
+            return
+        }
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)

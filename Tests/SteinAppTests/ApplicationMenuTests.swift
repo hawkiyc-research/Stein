@@ -22,12 +22,10 @@ final class ApplicationMenuTests: XCTestCase {
     }
 
     @MainActor func testSwitchMenusWithoutChangingWindowSelectionOrStoredReminders() async throws {
-        guard ProcessInfo.processInfo.environment["STEIN_TEST_APP_SESSIONS"] == "1" else {
-            throw XCTSkip("Run menu integration tests in a logged-in macOS session")
-        }
+        try prepareWindowTestHost()
         let suite = "SteinTests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        let savedMenu = NSApplication.shared.mainMenu
+        let savedMenu = NSApp.mainMenu
         let savedLanguage: Language = Language.isChinese ? .traditionalChinese : .english
         let monitor = PermissionMonitor(login: .init(hasPayload: { true }, status: { .enabled }, register: { XCTFail() }),
                                         probe: { .allowed }, request: { XCTFail(); return false })
