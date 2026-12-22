@@ -92,7 +92,7 @@ shasum -a 256 ~/Downloads/Stein-0.6.0.zip
 ### 第一次使用
 
 1. 首次啟動會顯示「監控項目選擇」。勾選希望長期追蹤的項目，或用「全選」「全不選」調整，再按「確定」。首次設定若直接關閉視窗，下次開啟會再詢問。
-2. 儲存至少一項後會回到主畫面。將列出的權限都設成綠色「已允許」，再按「檢查更新」。
+2. 儲存至少一項後會回到主畫面。將列出的權限都設成綠色「已允許」，再按「檢查更新」。若重開機後仍看到「已防止修改 App」，請[核對目前權限與通知](#授權後仍出現-app-管理警示)。
 3. 想修改清單時，從「應用程式」或 Spotlight 重新開啟 Stein，按「選擇程式要監控的項目」。有勾選項目時，按「確定」會儲存清單並回到主畫面。
 4. 若要暫停監控，按「全不選」再按「確定」。關閉「已暫停監控」說明後，Stein 會在背景待命，暫停檢查更新與詢問新安裝項目。重新勾選並儲存至少一項即可恢復。
 
@@ -114,6 +114,16 @@ shasum -a 256 ~/Downloads/Stein-0.6.0.zip
 - 部分 macOS 版本將這頁稱為「登入項目與延伸功能」。其中分為[登入時打開的項目與 App 背景活動](https://support.apple.com/zh-tw/guide/mac-help/mtusr003/mac)。Stein 透過背景服務 `SteinLogin` 啟動。請查看背景活動區的開關，無需再按「＋」加入主程式，否則登入時可能會打開主視窗。
 
 主畫面顯示時，各列狀態約每秒更新一次。切換到「系統設定」也能看到燈號變化。退回背景、隱藏或最小化視窗及睡眠時都停止輪詢。退回背景後，更新檢查仍依排程執行。按「檢查更新」、「更新」或「重試失敗項目」時會再查一次。若權限不足或無法確認，按鈕會停用。恢復授權後請再按一次。
+
+#### 授權後仍出現 App 管理警示
+
+即使你已經允許「App 管理」，重新登入或重開機後仍可能看到「隱私權與安全性」通知，內容是「已防止『Stein.app』在你的 Mac 上修改 App」。Homebrew 版還可能收到另一則提到 `SteinUpdater.app` 的通知。
+
+首次設定時，Stein 會先向 macOS 要求「App 管理」權限，讓你在實際更新前完成授權。Stein 和 SteinUpdater 各自提出要求，因此可能各有一則通知。macOS 可能在你按下允許前就建立通知，直到下次登入才第一次顯示，也可能再次顯示同一則舊通知。**看到橫幅的時間可能晚於事件發生的時間。** 單憑橫幅無法判斷權限是否已失效或更新是否失敗。
+
+1. **核對目前的權限。** 到「系統設定 → 隱私權與安全性 → App 管理」核對開關，再回 Stein 主畫面查看「App 管理」燈號。Homebrew 版請核對 Stein 和 SteinUpdater 兩項，單獨安裝 ZIP 版只需核對 Stein。
+2. **確認權限正常後，清除舊通知。** 若開關已開啟、對應燈號都是綠色「已允許」，且沒有更新遭拒，請點選選單列的日期與時間，打開「通知中心」，逐一按「×」清除相關舊通知即可。無須切換權限開關、重新安裝或再次「強制打開」。
+3. **留意再次出現的警示。** 若清除後又收到警示、燈號沒有變綠或更新遭拒，請核對通知時間、App 名稱與更新結果。只為尚未允許的項目開啟權限。若 macOS 要求重開 Stein，請等更新結束後按 ⌘Q 完全結束，再重新開啟。若權限已開仍反覆出現，請記下發生時間、macOS 和 Stein 版本，以及當時是否正在更新，並[回報問題](https://github.com/hawkiyc-research/Stein/issues)。
 
 ### 桌面與視窗
 
@@ -197,6 +207,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 
 | 看到的情況 | 建議處理方式 |
 | --- | --- |
+| 已允許「App 管理」，重開機後仍看到「已防止修改 App」 | [核對目前權限、清除舊通知並查明重複警示的原因](#授權後仍出現-app-管理警示)。 |
 | 「檢查更新」反灰 | 確認監控數量大於零，並檢查各列權限。若剛變更權限，依照 macOS 提示完整結束再重開 Stein。 |
 | 清單少了一個 App | 確認是由 Stein 選用的 Homebrew 安裝。可用 `brew --prefix` 和 `brew list --versions` 核對。若裝有兩套 Homebrew，請對照上方的搜尋順序。 |
 | 已關閉要更新的 App 視窗，Stein 仍在等待 | App 可能仍有背景程序。查看 Stein 列出的名稱和 PID，先處理儲存提示，再正常退出 App 或相關工具。 |
@@ -354,7 +365,7 @@ shasum -a 256 ~/Downloads/Stein-0.6.0.zip
 ### First launch
 
 1. In **Items to monitor**, select the items you want to track. Use **Select All** or **Deselect All** as needed, then click **OK**. Closing this window before the first confirmation leaves setup pending for the next launch.
-2. Save at least one item to return home. When all listed permissions show a green Allowed indicator, click Check for Updates.
+2. Save at least one item to return home. When all listed permissions show a green Allowed indicator, click Check for Updates. If an alert appears after restarting your Mac, [check current access and the notification](#app-management-alerts-after-approval).
 3. To edit your list later, reopen Stein from Applications or Spotlight and click **Select Items to Monitor**. With at least one item selected, click **OK** to save and return home.
 4. To pause, choose **Deselect All** and click **OK**. Dismiss **Monitoring paused**. Stein stays idle in the background, suspending checks and prompts about new installations until you save at least one item again.
 
@@ -376,6 +387,16 @@ The home window shows App Management and Background Activity separately. Check f
 - Depending on your macOS version, this page may be called **Login Items & Extensions**. It separates [Open at Login and App Background Activity](https://support.apple.com/guide/mac-help/mtusr003/mac). Stein starts through its background agent, `SteinLogin`. Check the background activity section. Adding the main app with the plus button is unnecessary and may open its home window at login.
 
 While the home window is visible, all indicators refresh about once a second, even while you work in System Settings. Polling stops when Stein returns to the background, is hidden or minimized, or the Mac sleeps. Scheduled background checks continue independently. Check for Updates, Update and Retry Failed Items each recheck access before starting. If any required permission is missing or unconfirmed, the actions stay disabled. Click again after restoring access.
+
+#### App Management alerts after approval
+
+After you grant App Management access, you may still see a Privacy & Security notification when you sign in again or restart your Mac. It may say that macOS prevented `Stein.app` from modifying apps on your Mac. Homebrew users may see a second alert naming `SteinUpdater.app`.
+
+Stein requests access during setup so you can approve it before the first update. Stein and SteinUpdater each ask separately, so macOS may create one notification for each app before you grant access. It can show a notification for the first time at the next login or display the same alert again. **The banner may appear later than the event it describes.** The banner alone cannot tell you whether access was revoked or an update failed.
+
+1. **Check current access.** Open System Settings → Privacy & Security → App Management, then check the App Management indicators on Stein’s home screen. Check both Stein and SteinUpdater for a Homebrew installation, or just Stein for a standalone ZIP installation.
+2. **Clear old alerts after checking access.** If the switches are on, the indicators are green and say Allowed, and no update was blocked, click the date and time in the menu bar to open Notification Center. Click × on each matching old notification. You do not need to toggle permissions, reinstall or use Open Anyway again.
+3. **Investigate recurring alerts.** If an alert returns after you clear it, an indicator stays off or an update is blocked, compare the alert time and app name with the update result. Enable only missing permissions. If macOS asks you to relaunch Stein, wait for the update to finish, quit with ⌘Q and open Stein again. If alerts persist with access enabled, [report the issue](https://github.com/hawkiyc-research/Stein/issues) with the time, your macOS and Stein versions and whether an update was running.
 
 ### Desktops and windows
 
@@ -459,6 +480,7 @@ Use Check for Updates from the Stein home window to refresh the results after th
 
 | Symptom | What to check |
 | --- | --- |
+| Privacy & Security alerts after a restart despite approval | [Check current access, clear old notifications and investigate recurring alerts](#app-management-alerts-after-approval). |
 | Check for Updates is disabled | Select at least one item and check each indicator. If macOS requested a restart, quit Stein completely and open it again. |
 | An app is missing from the list | Check `brew --prefix` and `brew list --versions`. On a Mac with two Homebrew installations, compare the prefix with Stein’s search order above. |
 | An app window closed but the update is still waiting | A helper may still be running. Look up the reported name and PID in Activity Monitor, resolve save prompts and quit the app or helper normally. |
