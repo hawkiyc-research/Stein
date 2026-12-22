@@ -117,11 +117,13 @@ shasum -a 256 ~/Downloads/Stein-0.6.0.zip
 
 #### 授權後仍出現 App 管理警示
 
-即使你已經允許「App 管理」，重新登入或重開機後仍可能看到「隱私權與安全性」通知，內容是「已防止『Stein.app』在你的 Mac 上修改 App」。Homebrew 版還可能收到另一則提到 `SteinUpdater.app` 的通知。
+**無論透過哪種方式安裝 Stein，都可能收到 macOS 的「App 管理」通知。** 這包括透過 Homebrew 安裝、下載 GitHub 發行版 ZIP 或自行從原始碼建置。首次設定監控項目時，若你尚未決定是否授權，Stein 會先向 macOS 要求「App 管理」權限。因此，即使還沒有執行任何更新，也可能看到「已防止『Stein.app』在你的 Mac 上修改 App」的系統通知。
 
-首次設定時，Stein 會先向 macOS 要求「App 管理」權限，讓你在實際更新前完成授權。Stein 和 SteinUpdater 各自提出要求，因此可能各有一則通知。macOS 可能在你按下允許前就建立通知，直到下次登入才第一次顯示，也可能再次顯示同一則舊通知。**看到橫幅的時間可能晚於事件發生的時間。** 單憑橫幅無法判斷權限是否已失效或更新是否失敗。
+**為什麼 Homebrew 版可能有兩則通知？** Homebrew 會一併安裝 `Stein.app` 和 `SteinUpdater.app`。macOS 將兩者視為獨立的 App，兩者各自要求「App 管理」權限，因此你可能收到兩則通知，每個 App 各一則。
 
-1. **核對目前的權限。** 到「系統設定 → 隱私權與安全性 → App 管理」核對開關，再回 Stein 主畫面查看「App 管理」燈號。Homebrew 版請核對 Stein 和 SteinUpdater 兩項，單獨安裝 ZIP 版只需核對 Stein。
+**為什麼授權後還會看到警示？** macOS 可能在你按下允許前就建立通知，直到重新登入或重開機後才第一次顯示，也可能再次顯示同一則舊通知。單憑橫幅無法判斷權限是否已失效或更新是否失敗。
+
+1. **核對目前的權限。** 到「系統設定 → 隱私權與安全性 → App 管理」核對開關，再回 Stein 主畫面查看「App 管理」燈號。Homebrew 版請核對 Stein 和 SteinUpdater 兩項，若只安裝了 Stein（例如單獨使用 ZIP 版），只需核對 Stein。
 2. **確認權限正常後，清除舊通知。** 若開關已開啟、對應燈號都是綠色「已允許」，且沒有更新遭拒，請點選選單列的日期與時間，打開「通知中心」，逐一按「×」清除相關舊通知即可。無須切換權限開關、重新安裝或再次「強制打開」。
 3. **留意再次出現的警示。** 若清除後又收到警示、燈號沒有變綠或更新遭拒，請核對通知時間、App 名稱與更新結果。只為尚未允許的項目開啟權限。若 macOS 要求重開 Stein，請等更新結束後按 ⌘Q 完全結束，再重新開啟。若權限已開仍反覆出現，請記下發生時間、macOS 和 Stein 版本，以及當時是否正在更新，並[回報問題](https://github.com/hawkiyc-research/Stein/issues)。
 
@@ -390,11 +392,13 @@ While the home window is visible, all indicators refresh about once a second, ev
 
 #### App Management alerts after approval
 
-After you grant App Management access, you may still see a Privacy & Security notification when you sign in again or restart your Mac. It may say that macOS prevented `Stein.app` from modifying apps on your Mac. Homebrew users may see a second alert naming `SteinUpdater.app`.
+**You may see a macOS App Management notification no matter how you installed Stein.** This includes installations from Homebrew, a GitHub release ZIP or a build from source. When you first set up monitoring, Stein requests App Management access if you haven’t already made a choice. Even before you run an update, a Privacy & Security notification may say that macOS prevented `Stein.app` from modifying apps on your Mac.
 
-Stein requests access during setup so you can approve it before the first update. Stein and SteinUpdater each ask separately, so macOS may create one notification for each app before you grant access. It can show a notification for the first time at the next login or display the same alert again. **The banner may appear later than the event it describes.** The banner alone cannot tell you whether access was revoked or an update failed.
+**Why might I see two notifications with Homebrew?** Homebrew installs both `Stein.app` and `SteinUpdater.app`. macOS treats them as separate apps. Each requests App Management access independently, so you may see two notifications, one for each app.
 
-1. **Check current access.** Open System Settings → Privacy & Security → App Management, then check the App Management indicators on Stein’s home screen. Check both Stein and SteinUpdater for a Homebrew installation, or just Stein for a standalone ZIP installation.
+**Why can an alert appear after approval?** macOS may create a notification before you grant access and first show it when you sign in again or restart your Mac. It can also display an earlier notification again. The banner alone cannot tell you whether access was revoked or an update failed.
+
+1. **Check current access.** Open System Settings → Privacy & Security → App Management, then check the App Management indicators on Stein’s home screen. For Homebrew, check both Stein and SteinUpdater. If you installed Stein alone, for example from a ZIP, check only Stein.
 2. **Clear old alerts after checking access.** If the switches are on, the indicators are green and say Allowed, and no update was blocked, click the date and time in the menu bar to open Notification Center. Click × on each matching old notification. You do not need to toggle permissions, reinstall or use Open Anyway again.
 3. **Investigate recurring alerts.** If an alert returns after you clear it, an indicator stays off or an update is blocked, compare the alert time and app name with the update result. Enable only missing permissions. If macOS asks you to relaunch Stein, wait for the update to finish, quit with ⌘Q and open Stein again. If alerts persist with access enabled, [report the issue](https://github.com/hawkiyc-research/Stein/issues) with the time, your macOS and Stein versions and whether an update was running.
 
