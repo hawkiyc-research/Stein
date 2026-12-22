@@ -101,8 +101,10 @@ final class AuthorizationTests: XCTestCase {
         let samples: [(Language, String, String)] = [
             (.english, "en", "installing dependencies"), (.traditionalChinese, "zh-Hant", "安裝相依套件"),
             (.spanish, "es", "instalar dependencias"), (.german, "de", "Abhängigkeiten zu installieren"),
-            (.french, "fr", "installer des dépendances"), (.japanese, "ja", "依存パッケージ")
+            (.french, "fr", "installer des dépendances"), (.japanese, "ja", "依存パッケージ"),
+            (.korean, "ko", "종속 패키지 설치")
         ]
+        XCTAssertEqual(samples.map(\.0), Language.allCases.filter { $0 != .system })
         for (language, code, warning) in samples {
             language.apply()
             var env = [String:String]()

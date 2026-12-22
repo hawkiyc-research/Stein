@@ -3,7 +3,7 @@ import os
 
 package enum Language: String, CaseIterable, Sendable {
     // Raw values are stored in existing user preferences.
-    case english, traditionalChinese, spanish, german, french, japanese, system
+    case english, traditionalChinese, spanish, german, french, japanese, korean, system
 
     package var title: String {
         switch self {
@@ -13,6 +13,7 @@ package enum Language: String, CaseIterable, Sendable {
         case .german: return "Deutsch"
         case .french: return "Français"
         case .japanese: return "日本語"
+        case .korean: return "한국어"
         case .system: return tr(.followSystem)
         }
     }
@@ -25,6 +26,7 @@ package enum Language: String, CaseIterable, Sendable {
         case "de": return .german
         case "fr": return .french
         case "ja": return .japanese
+        case "ko": return .korean
         default: return .english
         }
     }
@@ -37,6 +39,7 @@ package enum Language: String, CaseIterable, Sendable {
         case .german: return "de"
         case .french: return "fr"
         case .japanese: return "ja"
+        case .korean: return "ko"
         case .system: return resolved().code
         }
     }
@@ -58,14 +61,15 @@ package enum Language: String, CaseIterable, Sendable {
         case .german: return phrase.de
         case .french: return phrase.fr
         case .japanese: return phrase.ja
+        case .korean: return phrase.ko
         case .system: return resolved().text(phrase)
         }
     }
 }
 
-// The memberwise initializer requires all six translations at compile time.
+// The memberwise initializer requires every translation at compile time.
 package struct Phrase: Sendable {
-    let zh, en, es, de, fr, ja: String
+    let zh, en, es, de, fr, ja, ko: String
 }
 
 package func tr(_ phrase: Phrase) -> String { Language.current.text(phrase) }

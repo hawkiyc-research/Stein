@@ -5,7 +5,8 @@ package extension Phrase {
         es: "La salida de Homebrew supera el límite",
         de: "Die Homebrew-Ausgabe überschreitet das Limit",
         fr: "La sortie de Homebrew dépasse la limite",
-        ja: "Homebrew の出力が上限を超えました"
+        ja: "Homebrew の出力が上限を超えました",
+        ko: "Homebrew 출력 한도를 초과했습니다"
     )
 
     static let metadataFallback = Phrase(
@@ -14,7 +15,8 @@ package extension Phrase {
         es: "No se pudieron actualizar algunas fuentes. Se usarán los metadatos disponibles.",
         de: "Einige Quellen konnten nicht aktualisiert werden. Die verfügbaren Metadaten werden verwendet.",
         fr: "Certaines sources n’ont pas pu être actualisées. Les métadonnées disponibles seront utilisées.",
-        ja: "一部のソースを更新できませんでした。利用可能なメタデータを使用します。"
+        ja: "一部のソースを更新できませんでした。利用可能なメタデータを使用します。",
+        ko: "일부 소스를 새로 고칠 수 없어 사용 가능한 메타데이터를 사용합니다."
     )
 
     static let unmatchedPackage = Phrase(
@@ -23,7 +25,8 @@ package extension Phrase {
         es: "Paquete sin coincidencia",
         de: "Kein passendes Paket",
         fr: "Aucun paquet correspondant",
-        ja: "一致するパッケージがありません"
+        ja: "一致するパッケージがありません",
+        ko: "일치하는 패키지 없음"
     )
 
     static let duplicateEntry = Phrase(
@@ -32,7 +35,8 @@ package extension Phrase {
         es: "La respuesta de Homebrew contiene una entrada duplicada.",
         de: "Doppelter Eintrag in der Homebrew-Antwort.",
         fr: "La réponse de Homebrew contient un doublon.",
-        ja: "Homebrew の応答に重複する項目があります。"
+        ja: "Homebrew の応答に重複する項目があります。",
+        ko: "Homebrew 응답에 중복된 항목이 있습니다."
     )
 
     static let pinnedSuffix = Phrase(
@@ -41,7 +45,8 @@ package extension Phrase {
         es: " · Versión fijada",
         de: " · Version fixiert",
         fr: " · Version figée",
-        ja: " · バージョン固定"
+        ja: " · バージョン固定",
+        ko: " · 버전 고정됨"
     )
 
     static let unknownVersion = Phrase(
@@ -50,7 +55,8 @@ package extension Phrase {
         es: " · Versión desconocida",
         de: " · Unbekannte Version",
         fr: " · Version inconnue",
-        ja: " · バージョン不明"
+        ja: " · バージョン不明",
+        ko: " · 버전 알 수 없음"
     )
 
     static let requiredInstallations = Phrase(
@@ -59,7 +65,8 @@ package extension Phrase {
         es: "No se pudieron verificar las instalaciones necesarias.",
         de: "Die erforderlichen Installationen lassen sich nicht überprüfen.",
         fr: "Impossible de vérifier les installations requises.",
-        ja: "必要なインストール状況を確認できません。"
+        ja: "必要なインストール状況を確認できません。",
+        ko: "필수 항목의 설치 상태를 확인할 수 없습니다."
     )
 
     static let missingUpgradeReceipt = Phrase(
@@ -68,7 +75,8 @@ package extension Phrase {
         es: "Falta el registro de instalación tras la actualización",
         de: "Installationsbeleg fehlt nach dem Update",
         fr: "Justificatif d’installation introuvable après la mise à jour",
-        ja: "アップデート後にインストール記録が見つかりません"
+        ja: "アップデート後にインストール記録が見つかりません",
+        ko: "업데이트 후 설치 기록을 찾을 수 없습니다"
     )
 
     static let versionMismatch = Phrase(
@@ -77,7 +85,8 @@ package extension Phrase {
         es: "La versión no coincide tras la actualización",
         de: "Abweichende Version nach dem Update",
         fr: "Version incorrecte après la mise à jour",
-        ja: "アップデート後のバージョンが一致しません"
+        ja: "アップデート後のバージョンが一致しません",
+        ko: "업데이트 후 버전이 일치하지 않습니다"
     )
 
     static let invalidAppPath = Phrase(
@@ -86,7 +95,8 @@ package extension Phrase {
         es: "No se pudo verificar la ruta de la app",
         de: "App-Pfad konnte nicht überprüft werden",
         fr: "Impossible de vérifier le chemin de l’app",
-        ja: "アプリのパスを確認できません"
+        ja: "アプリのパスを確認できません",
+        ko: "앱 경로를 확인할 수 없습니다"
     )
 
     static let upgradePending = Phrase(
@@ -95,7 +105,8 @@ package extension Phrase {
         es: "La actualización sigue pendiente tras el intento.",
         de: "Das Update steht nach dem Versuch weiterhin aus.",
         fr: "La mise à jour reste en attente après la tentative.",
-        ja: "アップデート実行後も更新が保留中です。"
+        ja: "アップデート実行後も更新が保留中です。",
+        ko: "업데이트 후에도 대기 중인 업데이트가 있습니다."
     )
 
     static let unsafePlan = Phrase(
@@ -104,7 +115,8 @@ package extension Phrase {
         es: "El plan de actualización está incompleto o ha cambiado. Vuelve a comprobarlo.",
         de: "Der Update-Plan ist unvollständig oder hat sich geändert. Prüfe ihn erneut.",
         fr: "Le plan de mise à jour est incomplet ou a changé. Relancez la recherche.",
-        ja: "アップデート計画が不完全か、変更されています。再確認してください。"
+        ja: "アップデート計画が不完全か、変更されています。再確認してください。",
+        ko: "업데이트 계획이 불완전하거나 변경되었습니다. 다시 확인하세요."
     )
 
     static let multipleCopies = Phrase(
@@ -113,7 +125,8 @@ package extension Phrase {
         es: "Se han encontrado varias copias. Se ha detenido la actualización. Comprueba primero estas ubicaciones.",
         de: "Mehrere Kopien gefunden. Das Update wurde gestoppt. Prüfe zuerst diese Speicherorte.",
         fr: "Plusieurs copies détectées. Mise à jour interrompue. Vérifiez d’abord ces emplacements.",
-        ja: "複数のコピーが見つかったため、アップデートを中止しました。先に以下の場所を確認してください。"
+        ja: "複数のコピーが見つかったため、アップデートを中止しました。先に以下の場所を確認してください。",
+        ko: "동일한 앱이 여러 위치에 설치되어 업데이트를 중단했습니다. 먼저 다음 위치를 확인하세요."
     )
 
     static let homebrewMissing = Phrase(
@@ -122,7 +135,8 @@ package extension Phrase {
         es: "No se encontró Homebrew en las ubicaciones habituales.",
         de: "Homebrew wurde an keinem Standardspeicherort gefunden.",
         fr: "Homebrew est introuvable dans les emplacements habituels.",
-        ja: "標準のインストール先に Homebrew が見つかりません。"
+        ja: "標準のインストール先に Homebrew が見つかりません。",
+        ko: "기본 설치 경로에서 Homebrew를 찾을 수 없습니다."
     )
 
     static let cannotReadCellar = Phrase(
@@ -131,7 +145,8 @@ package extension Phrase {
         es: "No se pudo leer el directorio Cellar de Homebrew",
         de: "Homebrew-Ordner „Cellar“ kann nicht gelesen werden",
         fr: "Impossible de lire le dossier Cellar de Homebrew",
-        ja: "Homebrew の Cellar を読み込めません"
+        ja: "Homebrew の Cellar を読み込めません",
+        ko: "Homebrew Cellar를 읽을 수 없습니다"
     )
 
     static let scanChanged = Phrase(
@@ -140,7 +155,8 @@ package extension Phrase {
         es: "Las instalaciones cambiaron durante el análisis. Vuelve a intentarlo.",
         de: "Installationen haben sich während der Prüfung geändert. Versuche es erneut.",
         fr: "Les installations ont changé pendant l’analyse. Réessayez.",
-        ja: "スキャン中にインストール状況が変わりました。もう一度お試しください。"
+        ja: "スキャン中にインストール状況が変わりました。もう一度お試しください。",
+        ko: "확인 중에 설치 상태가 변경되었습니다. 다시 시도하세요."
     )
 
     static let missingReceipt = Phrase(
@@ -149,7 +165,8 @@ package extension Phrase {
         es: "Falta el registro de instalación",
         de: "Installationsbeleg fehlt",
         fr: "Justificatif d’installation introuvable",
-        ja: "インストール記録が見つかりません"
+        ja: "インストール記録が見つかりません",
+        ko: "설치 기록 없음"
     )
 
     static let manualAuthorization = Phrase(
@@ -158,7 +175,8 @@ package extension Phrase {
         es: "Esta actualización requiere sudo. Ejecuta el comando en Terminal y autoriza Homebrew cuando se te solicite.",
         de: "Dieses Update erfordert sudo. Führe den Befehl im Terminal aus und autorisiere Homebrew, wenn du dazu aufgefordert wirst.",
         fr: "Cette mise à jour nécessite sudo. Exécutez la commande dans Terminal et autorisez Homebrew à l’invite.",
-        ja: "このアップデートには sudo が必要です。ターミナルでコマンドを実行し、指示に従って Homebrew を認証してください。"
+        ja: "このアップデートには sudo が必要です。ターミナルでコマンドを実行し、指示に従って Homebrew を認証してください。",
+        ko: "이 업데이트에는 sudo 권한이 필요합니다. 터미널에서 명령을 실행하고 메시지가 나타나면 Homebrew를 승인하세요."
     )
 
     static let unknownCaskRules = Phrase(
@@ -167,7 +185,8 @@ package extension Phrase {
         es: "No se pudieron verificar las reglas de instalación del cask. Vuelve a comprobarlo.",
         de: "Die Installationsregeln des Casks konnten nicht geprüft werden. Prüfe erneut.",
         fr: "Impossible de vérifier les règles d’installation du cask. Relancez la recherche.",
-        ja: "Cask のインストール規則を確認できません。再確認してください。"
+        ja: "Cask のインストール規則を確認できません。再確認してください。",
+        ko: "Cask 설치 규칙을 확인할 수 없습니다. 다시 확인하세요."
     )
 
     static let recheckAuthorization = Phrase(
@@ -176,7 +195,8 @@ package extension Phrase {
         es: " · Los requisitos de autorización se volverán a comprobar antes de actualizar.",
         de: " · Vor dem Update werden die erforderlichen Berechtigungen erneut geprüft.",
         fr: " · Les autorisations requises seront revérifiées avant la mise à jour.",
-        ja: " · アップデート前に必要な権限を再確認します。"
+        ja: " · アップデート前に必要な権限を再確認します。",
+        ko: " · 업데이트 전에 필요한 권한을 다시 확인합니다."
     )
 
     static let unexpectedTap = Phrase(
@@ -185,7 +205,8 @@ package extension Phrase {
         es: "Tap de Stein inesperado",
         de: "Unerwarteter Stein-Tap",
         fr: "Tap de Stein inattendu",
-        ja: "Stein の Tap が想定と異なります"
+        ja: "Stein の Tap が想定と異なります",
+        ko: "예상과 다른 Stein 탭"
     )
 
     static let invalidTap = Phrase(
@@ -194,7 +215,8 @@ package extension Phrase {
         es: "Tap no válido · ",
         de: "Ungültiger Tap · ",
         fr: "Tap non valide · ",
-        ja: "無効な Tap · "
+        ja: "無効な Tap · ",
+        ko: "잘못된 탭 · "
     )
 
     static let missingVersion = Phrase(
@@ -203,6 +225,7 @@ package extension Phrase {
         es: "Falta la versión · ",
         de: "Version fehlt · ",
         fr: "Version manquante · ",
-        ja: "バージョン不明 · "
+        ja: "バージョン不明 · ",
+        ko: "버전 누락 · "
     )
 }

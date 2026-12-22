@@ -132,7 +132,8 @@ final class CheckScheduleTests: XCTestCase {
             (.traditionalChinese, ["zh-Hant-TW", "zh-Hans", "zh_CN", "ZH"]),
             (.spanish, ["es", "es-419", "es_MX"]), (.german, ["de-DE", "DE_at"]),
             (.french, ["fr-FR", "fr_CA"]), (.japanese, ["ja", "ja-JP"]),
-            (.english, ["en-GB", "zhx", "frx", "it-IT", "ko", ""])
+            (.korean, ["ko", "ko-KR", "ko_KR", "KO", "ko-Kore-KR"]),
+            (.english, ["en-GB", "zhx", "frx", "it-IT", "kor", "kox-KR", ""])
         ]
         let explicit = Language.allCases.filter { $0 != .system }
         XCTAssertEqual(Set(samples.map(\.0)), Set(explicit))
@@ -146,6 +147,19 @@ final class CheckScheduleTests: XCTestCase {
         }
     }
 
+    func testKoreanPermissionAndHandoffMessages() {
+        let language = Language.korean
+        XCTAssertEqual(language.title, "한국어")
+        XCTAssertEqual(language.text(.followSystem), "시스템 설정 따르기")
+        XCTAssertEqual(language.text(.appManagement), "앱 관리")
+        XCTAssertEqual(language.text(.backgroundActivity), "백그라운드 실행")
+        XCTAssertEqual(language.text(.selectionFraction(2, 9)), "9개 중 2개 선택")
+        XCTAssertEqual(language.text(.monitorCount(1)), "항목 1개 모니터링 중")
+        XCTAssertTrue(language.text(.manualReopen(3)).contains("3개"))
+        let help = language.text(.updaterHelp("SteinUpdater", "Stein"))
+        XCTAssertTrue(help.contains("Stein 종료 후 SteinUpdater"))
+    }
+
     func testLanguageSwitchRefreshesLabelsAndInterpolations() {
         let original = Language.current
         defer { original.apply() }
@@ -155,8 +169,10 @@ final class CheckScheduleTests: XCTestCase {
             (.spanish, "Buscar actualizaciones", "Actualizado", "Actualizando Stein"),
             (.german, "Nach Updates suchen", "Aktualisiert", "Stein wird aktualisiert"),
             (.french, "Rechercher des mises à jour", "À jour", "Mise à jour de Stein"),
-            (.japanese, "アップデートを確認", "完了", "Stein をアップデート中")
+            (.japanese, "アップデートを確認", "完了", "Stein をアップデート中"),
+            (.korean, "업데이트 확인", "업데이트 완료", "Stein 업데이트 중")
         ]
+        XCTAssertEqual(samples.map(\.0), Language.allCases.filter { $0 != .system })
         for (language, check, updated, updater) in samples {
             language.apply()
             XCTAssertEqual(tr(.checkUpdates), check)

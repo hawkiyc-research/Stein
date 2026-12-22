@@ -5,7 +5,8 @@ package extension Phrase {
         es: "Cada día",
         de: "Täglich",
         fr: "Tous les jours",
-        ja: "毎日"
+        ja: "毎日",
+        ko: "매일"
     )
 
     static let weekly = Phrase(
@@ -14,7 +15,8 @@ package extension Phrase {
         es: "Cada semana",
         de: "Wöchentlich",
         fr: "Chaque semaine",
-        ja: "毎週"
+        ja: "毎週",
+        ko: "매주"
     )
 
     static let monthly = Phrase(
@@ -23,7 +25,8 @@ package extension Phrase {
         es: "Cada mes",
         de: "Monatlich",
         fr: "Chaque mois",
-        ja: "毎月"
+        ja: "毎月",
+        ko: "매월"
     )
 
     static let followSystem = Phrase(
@@ -32,7 +35,8 @@ package extension Phrase {
         es: "Usar idioma del sistema",
         de: "Systemsprache verwenden",
         fr: "Langue du système",
-        ja: "システム設定に従う"
+        ja: "システム設定に従う",
+        ko: "시스템 설정 따르기"
     )
 
     static let oneHour = Phrase(
@@ -41,7 +45,8 @@ package extension Phrase {
         es: "Recordármelo en 1 hora",
         de: "In einer Stunde erinnern",
         fr: "Me le rappeler dans 1 heure",
-        ja: "1 時間後に通知"
+        ja: "1 時間後に通知",
+        ko: "1시간 후 다시 알림"
     )
 
     static let tonight = Phrase(
@@ -50,7 +55,8 @@ package extension Phrase {
         es: "Recordármelo esta noche (20:00)",
         de: "Heute Abend erinnern (20:00)",
         fr: "Me le rappeler ce soir (20 h)",
-        ja: "今夜（20:00）通知"
+        ja: "今夜（20:00）通知",
+        ko: "오늘 밤에 다시 알림(20:00)"
     )
 
     static let oneDay = Phrase(
@@ -59,7 +65,8 @@ package extension Phrase {
         es: "Recordármelo en 24 horas",
         de: "In 24 Stunden erinnern",
         fr: "Me le rappeler dans 24 heures",
-        ja: "24 時間後に通知"
+        ja: "24 時間後に通知",
+        ko: "24시간 후 다시 알림"
     )
 
     static let newVersion = Phrase(
@@ -68,6 +75,7 @@ package extension Phrase {
         es: "Recordármelo cuando haya otra versión",
         de: "Bei einer neuen Version erinnern",
         fr: "Me prévenir à la prochaine version",
-        ja: "次のバージョンが出たら通知"
+        ja: "次のバージョンが出たら通知",
+        ko: "새 버전이 나오면 다시 알림"
     )
 }

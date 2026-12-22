@@ -76,7 +76,8 @@ final class ApplicationMenuTests: XCTestCase {
         XCTAssertEqual(host.rootView.title, "Language")
         let choices: [(Language, String, String)] = [
             (.spanish, "Idioma", "Cada semana"), (.german, "Sprache", "Wöchentlich"),
-            (.french, "Langue", "Chaque semaine"), (.japanese, "言語", "毎週")
+            (.french, "Langue", "Chaque semaine"), (.japanese, "言語", "毎週"),
+            (.korean, "언어", "매주")
         ]
         for (language, title, weekly) in choices {
             try pick(language.rawValue, in: menu(tr(.language)))
@@ -91,7 +92,10 @@ final class ApplicationMenuTests: XCTestCase {
             XCTAssertEqual(controller.preferences, original)
             XCTAssertEqual(defaults.string(forKey: "interfaceLanguage"), language.rawValue)
         }
-        try pick("traditionalChinese", in: menu("言語"))
+        XCTAssertEqual(try menu("업데이트 확인 주기").items.map(\.title), ["매일", "매주", "매월"])
+        XCTAssertEqual(try menu("언어").item(withTitle: "한국어")?.state, .on)
+        XCTAssertEqual(Reminder.day.title, "24시간 후 다시 알림")
+        try pick("traditionalChinese", in: menu("언어"))
         XCTAssertTrue(controller.prompts.first === prompt)
         XCTAssertEqual(host.rootView.title, "語言")
         prompt.resolve(true)
