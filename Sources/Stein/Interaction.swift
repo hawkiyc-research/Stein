@@ -176,7 +176,21 @@ enum ProcessTable {
         return "\(name) (PID \(pid))"
     }
 
-    static func snapshot(_ items: [Item]) throws -> [String: Set<String>] {
+    struct Registration: Sendable {
+        let pid: pid_t
+        let bundle: URL?
+        let identifier: String?
+        let executable: URL?
+        let name: String?
+    }
+
+    static func matches(_ item: Item, bundle: String?, identifier: String?) -> Bool {
+        if let path = bundle, item.paths.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
+            || item.helperHost(for:path) != nil { return true }
+        return identifier.map(item.bundleIDs.contains) ?? false
+    }
+
+    static func snapshot(_ items: [Item], registered: [Registration] = []) throws -> [String: Set<String>] {
         var hits = [String: Set<String>]()
         try scan { pid,path in
             var sibling: String?
@@ -187,8 +201,20 @@ enum ProcessTable {
             for item in items {
                 if item.paths.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
                     || sibling.flatMap({ item.helperHost(for:$0) }) != nil {
+                    guard !FinderIntegration.canRemain(path,in:item) else { continue }
                     hits[item.id,default:[]].insert(label(pid:pid,executable:path))
                 }
+            }
+        }
+        // AppKit can report a process missing from the kernel sample, and vice versa.
+        // Either source can block an upgrade. Conflicting bundle information is never exempt.
+        for app in registered {
+            let bundle = app.bundle?.resolvingSymlinksInPath().path
+            for item in items where matches(item,bundle:bundle,identifier:app.identifier) {
+                let path = app.executable?.resolvingSymlinksInPath().path
+                if let path, let bundle, let id = app.identifier,
+                   FinderIntegration.canRemain(path,in:item,bundle:bundle,identifier:id) { continue }
+                hits[item.id,default:[]].insert(label(pid:app.pid,executable:path ?? app.name ?? item.name))
             }
         }
         return hits
@@ -277,11 +303,8 @@ enum ProcessTable {
 
     private func matches(_ app: NSRunningApplication, item: Item) -> Bool {
         guard !app.isTerminated, app.processIdentifier != getpid() else { return false }
-        if let path = app.bundleURL?.resolvingSymlinksInPath().path,
-           item.paths.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
-            || item.helperHost(for:path) != nil { return true }
-        if let id = app.bundleIdentifier, item.bundleIDs.contains(id) { return true }
-        return false
+        return ProcessTable.matches(item,bundle:app.bundleURL?.resolvingSymlinksInPath().path,
+                                    identifier:app.bundleIdentifier)
     }
     func installationConflicts(in items: [Item]) async throws -> [String:String] {
         guard items.contains(where:{ $0.paths.contains { $0.hasSuffix(".app") } }) else { return [:] }
@@ -294,20 +317,23 @@ enum ProcessTable {
         }
     }
 
+    private func activity(in items: [Item]) async throws -> [String:Set<String>] {
+        let registered = NSWorkspace.shared.runningApplications.compactMap { app -> ProcessTable.Registration? in
+            guard !app.isTerminated, app.processIdentifier != getpid() else { return nil }
+            let binary = app.executableURL
+            return .init(pid:app.processIdentifier,bundle:app.bundleURL,identifier:app.bundleIdentifier,
+                         executable:binary,name:binary == nil ? app.localizedName : nil)
+        }
+        return try await Task.detached(priority:.utility) {
+            try ProcessTable.snapshot(items,registered:registered)
+        }.value
+    }
+
     func running(in installed: [Item]) async throws -> Set<String> {
-        let busy = try await Task.detached(priority:.utility) { Set(try ProcessTable.snapshot(installed).keys) }.value
-        let apps = NSWorkspace.shared.runningApplications
-        return busy.union(installed.compactMap { item in
-            apps.contains(where:{ matches($0,item:item) }) ? item.id : nil
-        })
+        Set(try await activity(in:installed).keys)
     }
     private func remaining(_ item: Item) async throws -> Set<String> {
-        var names = try await Task.detached(priority:.utility) { try ProcessTable.snapshot([item])[item.id] ?? [] }.value
-        for app in NSWorkspace.shared.runningApplications where matches(app,item:item) {
-            names.insert(ProcessTable.label(pid:app.processIdentifier,
-                executable:app.executableURL?.resolvingSymlinksInPath().path ?? app.localizedName ?? item.name))
-        }
-        return names
+        try await activity(in:[item])[item.id] ?? []
     }
 
     private func identity(_ app: NSRunningApplication) -> AppInstance {

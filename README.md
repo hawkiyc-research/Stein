@@ -68,17 +68,17 @@ brew install --cask hawkiyc-research/tap/stein
 
 #### 從 GitHub 下載 ZIP 安裝
 
-1. 到[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)的 **Assets** 下載 `Stein-版本號.zip`。若要安裝 0.7.0，可[直接下載 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.7.0/Stein-0.7.0.zip)。GitHub 自動產生的 `Source code` 壓縮檔供自行編譯使用。
+1. 到[最新發行版](https://github.com/hawkiyc-research/Stein/releases/latest)的 **Assets** 下載 `Stein-版本號.zip`。若要安裝 0.7.1，可[直接下載 ZIP](https://github.com/hawkiyc-research/Stein/releases/download/v0.7.1/Stein-0.7.1.zip)。GitHub 自動產生的 `Source code` 壓縮檔供自行編譯使用。
 2. 在 Finder 連按兩下 ZIP，將解壓縮後的整個 `Stein.app` 拖進「應用程式」（`/Applications`）。請保留 App 內附的登入服務與授權工具。若已裝舊版，請先看[從舊版升級 Stein](#從舊版升級-stein)。
 3. 從「應用程式」開啟 Stein，完成下方的監控選擇與兩項授權。
 
 <details>
 <summary>如何核對 ZIP 的 SHA-256</summary>
 
-每個版本的發行說明末尾都有該版 ZIP 的 SHA-256。若將 0.7.0 的 ZIP 存在「下載項目」，可在解壓縮前執行下列指令，將結果與[同版本的發行說明](https://github.com/hawkiyc-research/Stein/releases/tag/v0.7.0)逐字比對。若數值不同，請停止安裝。
+每個版本的發行說明末尾都有該版 ZIP 的 SHA-256。若將 0.7.1 的 ZIP 存在「下載項目」，可在解壓縮前執行下列指令，將結果與[同版本的發行說明](https://github.com/hawkiyc-research/Stein/releases/tag/v0.7.1)逐字比對。若數值不同，請停止安裝。
 
 ```sh
-shasum -a 256 ~/Downloads/Stein-0.7.0.zip
+shasum -a 256 ~/Downloads/Stein-0.7.1.zip
 ```
 
 </details>
@@ -177,6 +177,7 @@ Stein 透過 [Homebrew CLI](https://docs.brew.sh/Manpage) 的 `brew update` 刷�
 - 更新前，請先儲存所有視窗的工作，確認資料庫連線、遠端工作及容器可以中斷。單一 App 的多個視窗可能一起關閉。Stein 不擷取文件內容、視窗標題、登入資訊或啟動參數。分頁、專案、連線與尚未儲存的內容能否復原，取決於 App 和 [macOS 的視窗設定](https://support.apple.com/zh-tw/102318)。
 - 確認視窗會顯示主實例和輔助程式的數量。同一份 App 的多個主實例共用一次確認和 90 秒期限。若偵測到新主實例，Stein 會停止發出後續退出要求，延後受影響的更新 24 小時。已送出的要求仍由目標 App 處理。
 - Stein 先等待主程式帶走子程序，再請已確認歸屬的輔助程式正常退出。辨識時會比對安裝位置、簽章和程序身分。若主程式已退出，仍有程序尚未結束，錯誤會列出剩餘程序的名稱和 PID。可用「活動監視器」查找。Stein 不會強制結束工作。
+- Finder 和「快速查看」可以在 App 退出後繼續執行擴充功能。從 0.7.1 起，若只剩已確認屬於該 App 的 Finder Sync、快速查看預覽或縮圖擴充功能，Stein 會繼續更新，無須關閉 Finder 或停用擴充功能。主程式、其他背景工作及無法辨識的程序仍會阻擋更新。
 - 若在 Homebrew 管理路徑、執行中程式及 macOS 已登錄的 App 中發現相同 Bundle ID 的不同安裝，Stein 會列出路徑並停止該項更新。已失效的登錄和指向同一份 App 的符號連結不算重複。未登錄且未執行的副本可能無法偵測。
 - 取得同意後，Stein 透過 [Docker Desktop 的停止指令](https://docs.docker.com/reference/cli/docker/desktop/stop/)要求正常退出，並在同一個 90 秒期限內核對程序。若仍在執行，先確認容器工作可以中斷，再從 Docker Desktop 正常退出。重開 Desktop 後，容器是否重新執行取決於其[重新啟動原則](https://docs.docker.com/engine/containers/start-containers-automatically/)。
 - 整批更新結束後，Stein 只重開它要求退出、且已確認退出的 App，每份最多一次。原本沒開、使用者已重開或安裝程式已重開的 App 不會再啟動。
@@ -270,6 +271,8 @@ STEIN_LOCAL_CHECK=1 swift test
 
 可加上 `STEIN_TEST_SESSION_ROUNDS=40` 重複驗證同一個測試 App 的雙實例退出和單次重開。預設執行 1 輪，最多 40 輪。`swift test --filter QuitCheckTests` 則可模擬退出期間讀取到不完整的程序資訊，無需開啟任何 App。
 
+關閉目標 App、保留其執行中的擴充功能後，可用 `STEIN_TEST_EXTENSION_CASK=example swift test --filter FinderIntegrationTests` 唯讀核對收據和程序，請將 `example` 換成實際套件代號。另可用 `STEIN_TEST_EXTENSION_PIDS` 指定以逗號分隔的擴充功能 PID。測試不會啟停 App 或執行 Homebrew 升級。
+
 `swift test --filter 'CheckScheduleTests|SchedulePreferencesTests'` 可驗證跨啟動保存、兩種週一補查情境、登入與喚醒計時器、日曆邊界、時區與夏令時間，以及重試和提醒的優先順序。已登入 Mac 時，執行 `STEIN_TEST_APP_SESSIONS=1 swift test --filter ApplicationMenuTests` 可使用隔離的偏好設定驗證選單切換、視窗狀態與設定保存。
 
 `swift test --filter PermissionMonitorTests` 可驗證授權狀態與延遲回覆。已登入 Mac 時，執行 `STEIN_TEST_APP_SESSIONS=1 swift test --filter PermissionWindowTests` 可測試監控清單、背景待命與權限變更。這兩組測試使用模擬授權，不變更系統設定。
@@ -343,17 +346,17 @@ Open Stein from Applications. Only the main app appears there. See the macOS fir
 
 #### Download the ZIP directly
 
-1. Open the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest) and choose `Stein-<version>.zip` under **Assets**, or [download the 0.7.0 ZIP directly](https://github.com/hawkiyc-research/Stein/releases/download/v0.7.0/Stein-0.7.0.zip). GitHub’s `Source code` archives are for building the app yourself.
+1. Open the [latest release](https://github.com/hawkiyc-research/Stein/releases/latest) and choose `Stein-<version>.zip` under **Assets**, or [download the 0.7.1 ZIP directly](https://github.com/hawkiyc-research/Stein/releases/download/v0.7.1/Stein-0.7.1.zip). GitHub’s `Source code` archives are for building the app yourself.
 2. Double-click the ZIP in Finder and drag the entire `Stein.app` bundle to Applications (`/Applications`). Keep the login agent and authorization helper inside the bundle. If you already have Stein, see [Upgrade an older version of Stein](#upgrade-an-older-version-of-stein).
 3. Open Stein from Applications, choose what to track and set up both permissions as described below.
 
 <details>
 <summary>Verify the ZIP with SHA-256</summary>
 
-The release notes for each version include the SHA-256 digest of its ZIP. For 0.7.0 saved to Downloads, run this command before extracting the archive. Compare the result with the [0.7.0 release notes](https://github.com/hawkiyc-research/Stein/releases/tag/v0.7.0). Stop if the values differ.
+The release notes for each version include the SHA-256 digest of its ZIP. For 0.7.1 saved to Downloads, run this command before extracting the archive. Compare the result with the [0.7.1 release notes](https://github.com/hawkiyc-research/Stein/releases/tag/v0.7.1). Stop if the values differ.
 
 ```sh
-shasum -a 256 ~/Downloads/Stein-0.7.0.zip
+shasum -a 256 ~/Downloads/Stein-0.7.1.zip
 ```
 
 </details>
@@ -452,6 +455,7 @@ Suppose A and B both need to upgrade a shared dependency F. The outcome depends 
 - Save work in every window and check active database connections, remote jobs and containers before approving a quit. Multiple windows in one app can close together. Stein does not capture documents, window titles, credentials or launch arguments. The app and [macOS window settings](https://support.apple.com/102318) determine what returns, including tabs, projects, connections and unsaved work.
 - The prompt counts main instances and helper apps. All main instances of a single installation share one approval and a 90-second deadline. A new main instance stops further quit requests and defers affected upgrades for 24 hours. The target app controls requests already sent.
 - Stein gives the main app time to stop its children before requesting normal exits from verified helpers. It checks locations, signatures and process identities. If the main app exits first, the error lists remaining process names and PIDs for lookup in Activity Monitor. Stein never forces a quit.
+- Finder and Quick Look can keep extensions running after an app quits. Starting in 0.7.1, Stein proceeds if the only remaining processes are the app’s confirmed Finder Sync, Quick Look preview or thumbnail extensions. You can leave Finder open and the extensions enabled. The main app, other background jobs and unidentified processes still block the update.
 - Stein compares Homebrew paths, running apps and macOS application registrations. Different installations with the same bundle ID block the affected upgrade and display the paths. Stale registrations and symlinks to the same app do not count. A closed, unregistered copy may escape detection.
 - With approval, Stein uses the [Docker Desktop stop command](https://docs.docker.com/reference/cli/docker/desktop/stop/) and checks for remaining processes within the same 90-second deadline. If processes remain, confirm that containers can be interrupted before quitting Desktop normally. Containers follow their own [restart policies](https://docs.docker.com/engine/containers/start-containers-automatically/) when Desktop reopens.
 - After the batch, Stein reopens only apps it asked to quit and verified had exited, once per installation. It skips apps that were initially closed or have already reopened.
@@ -544,6 +548,8 @@ On a logged-in Mac, `STEIN_TEST_APP_SESSIONS=1 swift test --filter SessionTests`
 Run `STEIN_LOCAL_CHECK=1 swift test --filter AuthorizationTests` to check the helper metadata through the installed `brew ruby` launcher. The test disables sudo and does not prompt for a password or upgrade packages.
 
 Set `STEIN_TEST_SESSION_ROUNDS=40` to repeat the two-instance quit and single relaunch cycle for the same fixture. The default is one cycle and the limit is 40. Run `swift test --filter QuitCheckTests` to simulate incomplete process information during shutdown without launching an app.
+
+With the target app closed and its extensions running, use `STEIN_TEST_EXTENSION_CASK=example swift test --filter FinderIntegrationTests` to check the receipt and live processes. Replace `example` with the cask token. Optionally set `STEIN_TEST_EXTENSION_PIDS` to a comma-separated list of extension PIDs. These checks do not start or stop apps or run a Homebrew upgrade.
 
 Run `swift test --filter 'CheckScheduleTests|SchedulePreferencesTests'` to verify persistence across launches, both missed-Monday scenarios, login and wake timers, calendar boundaries, time zones, daylight saving, retries and reminders. In a logged-in Mac session, `STEIN_TEST_APP_SESSIONS=1 swift test --filter ApplicationMenuTests` uses isolated preferences to verify menu actions, window state and persistence.
 
